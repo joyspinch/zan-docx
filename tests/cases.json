@@ -1,0 +1,7 @@
+{
+  "docx_pdf_spacing": {
+    "arc": true,
+    "out": "tests/conformance/docx_pdf_spacing.out",
+    "src": "tests/conformance/docx_pdf_spacing.zan"
+  }
+}
