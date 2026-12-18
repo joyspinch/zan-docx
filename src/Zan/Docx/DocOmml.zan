@@ -373,7 +373,7 @@ public class DocOmml {
                     if (rendered != null && rendered != "") { display = rendered; }
                 }
             }
-        } catch (Exception) { }
+        } catch (Exception) { /* best-effort: fall back on malformed optional input */ }
         r.text = display;
         return r;
     }
