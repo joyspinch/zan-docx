@@ -467,7 +467,15 @@ public static class RtfCodec {
 
     public static DocDocument LoadFile(string path, out string err) {
         err = "";
+        if (path == null || path.Length == 0) {
+            err = "rtf: path is empty";
+            return null;
+        }
         try {
+            if (File.zan_embed_has(path) == 0 && File.GetSize64(path) > (long)RtfCodec.MaxInputBytes) {
+                err = "rtf: file exceeds maximum allowed size";
+                return null;
+            }
             string txt = File.ReadAllText(path);
             return RtfCodec.Parse(txt);
         } catch (Exception ex) {

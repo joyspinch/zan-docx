@@ -250,9 +250,19 @@ public static class MarkdownCodec {
         return sb.ToString();
     }
 
+    public const long MaxFileBytes = 67108864L; // 64 MiB
+
     public static DocDocument LoadFile(string path, out string err) {
         err = "";
+        if (path == null || path.Length == 0) {
+            err = "md: path is empty";
+            return null;
+        }
         try {
+            if (File.zan_embed_has(path) == 0 && File.GetSize64(path) > MarkdownCodec.MaxFileBytes) {
+                err = "md: file exceeds maximum allowed size (64 MiB)";
+                return null;
+            }
             string txt = File.ReadAllText(path);
             return MarkdownCodec.Parse(txt);
         } catch (Exception ex) {
