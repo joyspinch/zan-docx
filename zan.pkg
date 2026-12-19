@@ -5,7 +5,7 @@ description = "Headless OOXML WordprocessingML (.docx) + Markdown/RTF reader/wri
 author = "Zan Team"
 license = "MIT"
 catalog = "Zan.Docx"
-capabilities = ["File", "Native"]
+capabilities = ["File"]
 
 [dependencies]
 Zan.IO = { version = "^1.0.0", source = "github:joyspinch/zan-io#main" }
