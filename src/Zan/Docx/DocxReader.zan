@@ -475,8 +475,17 @@ public partial class DocxReader {
         return sb.ToString();
     }
 
-    // 文件路径便捷入口（读不了文件抛 IO 异常——调用方语义）。
+    // 文件路径便捷入口（读不了文件抛 IO 异常——调用方语义；超过 128 MB 上限拒绝读取防 OOM）。
     public DocDocument LoadFile(string path) {
+        if (path == null || path == "") {
+            this.error = "input: 文件路径为空";
+            return null;
+        }
+        long sz = System.IO.File.GetSize64(path);
+        if (sz > DocxReader.MaxTotalUncompressedBytes) {
+            this.error = "input: 文件超过 128 MB 上限";
+            return null;
+        }
         byte[] data = System.IO.File.ReadAllBytes(path);
         return this.Load(data);
     }
