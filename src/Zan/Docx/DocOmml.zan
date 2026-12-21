@@ -473,8 +473,9 @@ public class DocOmml {
             }
             if (pos[0] == cStart) {
                 // Escaped single symbol like \{, \}, \,
-                string lit = s.Substring(pos[0], 1);
-                pos[0] = pos[0] + 1;
+                int escStep = DocOmml.Utf8Step(s, pos[0], end);
+                string lit = s.Substring(pos[0], escStep);
+                pos[0] = pos[0] + escStep;
                 return DocOmml.MakeRunXml(lit);
             }
             string cmd = s.Substring(cStart, pos[0] - cStart);
@@ -530,8 +531,9 @@ public class DocOmml {
                 DocOmml.SkipWs(s, pos, end);
                 string beg = "(";
                 if (pos[0] < end) {
-                    beg = s.Substring(pos[0], 1);
-                    pos[0] = pos[0] + 1;
+                    int begStep = DocOmml.Utf8Step(s, pos[0], end);
+                    beg = s.Substring(pos[0], begStep);
+                    pos[0] = pos[0] + begStep;
                 }
                 int rIdx = s.IndexOf("\\right", pos[0]);
                 if (rIdx >= pos[0] && rIdx < end) {
@@ -540,8 +542,9 @@ public class DocOmml {
                     DocOmml.SkipWs(s, pos, end);
                     string closeChr = ")";
                     if (pos[0] < end) {
-                        closeChr = s.Substring(pos[0], 1);
-                        pos[0] = pos[0] + 1;
+                        int closeStep = DocOmml.Utf8Step(s, pos[0], end);
+                        closeChr = s.Substring(pos[0], closeStep);
+                        pos[0] = pos[0] + closeStep;
                     }
                     int[] ip = new int[] { 0 };
                     StringBuilder isb = new StringBuilder();
@@ -557,14 +560,20 @@ public class DocOmml {
             return DocOmml.MakeRunXml(cmd);
         }
         // Single UTF-8 codepoint (so postfix ^/_ attaches cleanly to 'x' in "x^2" or "2x^2")
-        int step = 1;
-        if ((b & 0xE0) == 0xC0) { step = 2; }
-        else if ((b & 0xF0) == 0xE0) { step = 3; }
-        else if ((b & 0xF8) == 0xF0) { step = 4; }
-        if (pos[0] + step > end) { step = end - pos[0]; }
+        int step = DocOmml.Utf8Step(s, pos[0], end);
         string tok = s.Substring(pos[0], step);
         pos[0] = pos[0] + step;
         return DocOmml.MakeRunXml(tok);
+    }
+
+    static int Utf8Step(string s, int idx, int limit) {
+        int ub = s[idx] & 255;
+        int st = 1;
+        if ((ub & 0xE0) == 0xC0) { st = 2; }
+        else if ((ub & 0xF0) == 0xE0) { st = 3; }
+        else if ((ub & 0xF8) == 0xF0) { st = 4; }
+        if (idx + st > limit) { st = limit - idx; }
+        return st;
     }
 
     static void SkipWs(string s, int[] pos, int end) {
