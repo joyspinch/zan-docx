@@ -1,3 +1,7 @@
+using System;
+using System.IO;
+using Zan.Office.Core;
+
 namespace Zan.Docx;
 
 // 包内文档模型：docx 格式层自己的文档（不上移 Core——docx 专属结构）。
@@ -37,6 +41,7 @@ public class DocDocument {
     public bool footnotesModified;
     public List<DocEndnote> endnotes;
     public bool endnotesModified;
+    internal DocxPackage sourcePackage;
 
     public DocDocument() {
         this.blocks = new List<DocBlock>();
@@ -237,5 +242,36 @@ public class DocDocument {
             paraIdx = paraIdx + 1;
         }
         return list;
+    }
+
+    public static DocDocument LoadBytes(byte[] data, out string error) {
+        DocxReader r = new DocxReader();
+        DocDocument doc = r.Load(data);
+        error = r.error == null ? "" : r.error;
+        return doc;
+    }
+
+    public static DocDocument Load(string path, out string error) {
+        error = "";
+        if (path == null || path == "" || !File.Exists(path)) {
+            error = "文档路径不存在";
+            return null;
+        }
+        try {
+            return DocDocument.LoadBytes(File.ReadAllBytes(path), out error);
+        } catch (Exception ex) {
+            error = ex.Message;
+            return null;
+        }
+    }
+
+    public byte[] ToBytes() {
+        DocxWriter w = new DocxWriter();
+        w.package = this.sourcePackage;
+        return w.Save(this);
+    }
+
+    public bool Save(string path, out string error) {
+        return OfficeFileSave.Write(path, this.ToBytes(), null, out error);
     }
 }

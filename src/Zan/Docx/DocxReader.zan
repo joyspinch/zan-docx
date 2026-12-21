@@ -169,6 +169,7 @@ public partial class DocxReader {
 
         // 4) 样式表（先于 body——段落样式引用要能查到；缺件按默认样式 + warning）。
         DocDocument doc = new DocDocument();
+        doc.sourcePackage = this.package;
         DocxRel stylesRel = DocxReader.FindRelByType(rels, "styles");
         if (stylesRel != null) {
             string stylesPath = DocxReader.JoinPath(docPath, stylesRel.target);
