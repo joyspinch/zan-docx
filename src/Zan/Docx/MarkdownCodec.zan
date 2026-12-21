@@ -16,13 +16,14 @@ namespace Zan.Docx;
 //   - Horizontal rules (--- / ***)
 //   - Inline **bold**, *italic*, ~~strike~~, `code`, [label](url), ![alt](src), escapes
 public static class MarkdownCodec {
+    private static DocRunFormat s_emptyRunFmt = new DocRunFormat();
+
     public static DocDocument Parse(string md) {
         DocDocument doc = new DocDocument();
         if (md == null || md == "") {
             doc.AddParagraph(new DocParagraph());
             return doc;
         }
-        // Strip UTF-8 BOM if present.
         int startOff = 0;
         if (md.Length >= 3 && (md[0] & 255) == 0xEF && (md[1] & 255) == 0xBB && (md[2] & 255) == 0xBF) {
             startOff = 3;
@@ -36,7 +37,6 @@ public static class MarkdownCodec {
             string line = lines[i];
             string trimmed = line.Trim();
 
-            // Fenced code block toggle
             if (trimmed.StartsWith("```") || trimmed.StartsWith("~~~")) {
                 inCode = !inCode;
                 i = i + 1;
@@ -57,13 +57,11 @@ public static class MarkdownCodec {
                 continue;
             }
 
-            // Blank line -> skip consecutive blanks or keep single separator
             if (trimmed == "") {
                 i = i + 1;
                 continue;
             }
 
-            // Horizontal rule (---, ***, ___)
             if (MarkdownCodec.IsHorizontalRule(trimmed)) {
                 DocParagraph hr = new DocParagraph();
                 hr.paraFormat.before = 120;
@@ -76,16 +74,19 @@ public static class MarkdownCodec {
                 continue;
             }
 
-            // ATX Heading (# .. ######)
             int hLevel = MarkdownCodec.HeadingLevel(trimmed);
             if (hLevel > 0) {
                 string hText = trimmed.Substring(hLevel).Trim();
-                // Strip optional trailing #'s
                 while (hText.Length > 0 && hText.EndsWith("#")) {
                     hText = hText.Substring(0, hText.Length - 1).Trim();
                 }
                 DocParagraph hp = new DocParagraph();
-                hp.paraFormat.styleId = "Heading" + hLevel.ToString();
+                if (hLevel == 1) { hp.paraFormat.styleId = "Heading1"; }
+                else if (hLevel == 2) { hp.paraFormat.styleId = "Heading2"; }
+                else if (hLevel == 3) { hp.paraFormat.styleId = "Heading3"; }
+                else if (hLevel == 4) { hp.paraFormat.styleId = "Heading4"; }
+                else if (hLevel == 5) { hp.paraFormat.styleId = "Heading5"; }
+                else { hp.paraFormat.styleId = "Heading" + hLevel.ToString(); }
                 hp.paraFormat.before = hLevel == 1 ? 240 : 180;
                 hp.paraFormat.after = 120;
                 DocRunFormat baseRf = new DocRunFormat();
@@ -104,11 +105,10 @@ public static class MarkdownCodec {
                 continue;
             }
 
-            // GFM Pipe Table: current line has '|', next line is separator |---|
             if (i + 1 < n && trimmed.IndexOf("|") >= 0 && MarkdownCodec.IsTableSeparator(lines[i + 1].Trim())) {
                 List<List<string>> tblRows = new List<List<string>>();
                 tblRows.Add(MarkdownCodec.SplitTableRow(trimmed));
-                i = i + 2; // skip header & separator
+                i = i + 2;
                 while (i < n) {
                     string rl = lines[i].Trim();
                     if (rl == "" || rl.IndexOf("|") < 0) { break; }
@@ -120,7 +120,6 @@ public static class MarkdownCodec {
                 continue;
             }
 
-            // Blockquote (> ...)
             if (trimmed.StartsWith(">")) {
                 string qText = trimmed.Substring(1);
                 if (qText.StartsWith(" ")) { qText = qText.Substring(1); }
@@ -137,7 +136,6 @@ public static class MarkdownCodec {
                 continue;
             }
 
-            // Unordered list (- / * / + )
             int ulIndent = MarkdownCodec.LeadingSpaces(line);
             string ulRest = "";
             if (MarkdownCodec.TryParseUnorderedItem(trimmed, out ulRest)) {
@@ -148,13 +146,12 @@ public static class MarkdownCodec {
                 lp.paraFormat.hanging = 240;
                 lp.paraFormat.after = 60;
                 lp.AddRun("• ");
-                MarkdownCodec.ParseInlineInto(lp, ulRest, new DocRunFormat());
+                MarkdownCodec.ParseInlineInto(lp, ulRest, MarkdownCodec.s_emptyRunFmt);
                 doc.AddParagraph(lp);
                 i = i + 1;
                 continue;
             }
 
-            // Ordered list (1. / 2. ...)
             string olPrefix = "";
             string olRest = "";
             if (MarkdownCodec.TryParseOrderedItem(trimmed, out olPrefix, out olRest)) {
@@ -165,16 +162,15 @@ public static class MarkdownCodec {
                 lp.paraFormat.hanging = 300;
                 lp.paraFormat.after = 60;
                 lp.AddRun(olPrefix + " ");
-                MarkdownCodec.ParseInlineInto(lp, olRest, new DocRunFormat());
+                MarkdownCodec.ParseInlineInto(lp, olRest, MarkdownCodec.s_emptyRunFmt);
                 doc.AddParagraph(lp);
                 i = i + 1;
                 continue;
             }
 
-            // Normal paragraph
             DocParagraph p = new DocParagraph();
             p.paraFormat.after = 120;
-            MarkdownCodec.ParseInlineInto(p, line, new DocRunFormat());
+            MarkdownCodec.ParseInlineInto(p, line, MarkdownCodec.s_emptyRunFmt);
             doc.AddParagraph(p);
             i = i + 1;
         }
@@ -186,7 +182,8 @@ public static class MarkdownCodec {
 
     public static string Serialize(DocDocument doc) {
         if (doc == null || doc.blocks == null || doc.blocks.Count == 0) { return ""; }
-        StringBuilder sb = new StringBuilder();
+        StringBuilder sb = new StringBuilder(doc.blocks.Count * 96 + 128);
+        StringBuilder cellScratch = null;
         bool inCodeFence = false;
         for (int bi = 0; bi < doc.blocks.Count; bi = bi + 1) {
             DocBlock blk = doc.blocks[bi];
@@ -204,7 +201,7 @@ public static class MarkdownCodec {
                 }
 
                 if (inCodeFence) {
-                    sb.Append(MarkdownCodec.PlainParaText(p));
+                    MarkdownCodec.AppendPlainParaText(sb, p);
                     sb.Append("\n");
                     continue;
                 }
@@ -212,24 +209,30 @@ public static class MarkdownCodec {
                 if (sb.Length > 0) { sb.Append("\n"); }
                 int hLvl = MarkdownCodec.StyleHeadingLevel(p.paraFormat != null ? p.paraFormat.styleId : "");
                 if (hLvl > 0) {
-                    for (int k = 0; k < hLvl; k = k + 1) { sb.Append("#"); }
-                    sb.Append(" ");
-                    sb.Append(MarkdownCodec.SerializeRuns(p, true));
+                    if (hLvl == 1) { sb.Append("# "); }
+                    else if (hLvl == 2) { sb.Append("## "); }
+                    else if (hLvl == 3) { sb.Append("### "); }
+                    else if (hLvl == 4) { sb.Append("#### "); }
+                    else if (hLvl == 5) { sb.Append("##### "); }
+                    else {
+                        for (int k = 0; k < hLvl; k = k + 1) { sb.Append("#"); }
+                        sb.Append(" ");
+                    }
+                    MarkdownCodec.SerializeRunsInto(sb, p, 0, true);
                     sb.Append("\n");
                 } else {
-                    string rawText = MarkdownCodec.PlainParaText(p);
-                    if (rawText.StartsWith("• ")) {
+                    if (MarkdownCodec.ParaStartsWithBullet(p)) {
                         sb.Append("- ");
-                        sb.Append(MarkdownCodec.SerializeRunsSkipPrefix(p, "• ".Length));
+                        MarkdownCodec.SerializeRunsInto(sb, p, 4, false);
                         sb.Append("\n");
                     } else if (p.paraFormat != null && p.paraFormat.indLeft >= 600 && p.paraFormat.hanging == 0
                                && p.runs.Count > 0 && p.runs[0].runFormat != null
                                && p.runs[0].runFormat.italic == DocTriState.On) {
                         sb.Append("> ");
-                        sb.Append(MarkdownCodec.SerializeRuns(p, false));
+                        MarkdownCodec.SerializeRunsInto(sb, p, 0, false);
                         sb.Append("\n");
                     } else {
-                        sb.Append(MarkdownCodec.SerializeRuns(p, false));
+                        MarkdownCodec.SerializeRunsInto(sb, p, 0, false);
                         sb.Append("\n");
                     }
                 }
@@ -240,7 +243,8 @@ public static class MarkdownCodec {
                 }
                 if (sb.Length > 0) { sb.Append("\n"); }
                 DocTable tbl = (DocTable)blk;
-                MarkdownCodec.SerializeTable(sb, tbl);
+                if (cellScratch == null) { cellScratch = new StringBuilder(128); }
+                MarkdownCodec.SerializeTable(sb, tbl, cellScratch);
                 sb.Append("\n");
             }
         }
@@ -250,7 +254,7 @@ public static class MarkdownCodec {
         return sb.ToString();
     }
 
-    public const long MaxFileBytes = 67108864L; // 64 MiB
+    public const long MaxFileBytes = 67108864L;
 
     public static DocDocument LoadFile(string path, out string err) {
         err = "";
@@ -286,7 +290,7 @@ public static class MarkdownCodec {
     // ---- Helpers ----
 
     static List<string> SplitLines(string s) {
-        List<string> outLines = new List<string>();
+        List<string> outLines = new List<string>((s.Length >> 5) + 8);
         int n = s.Length;
         int start = 0;
         int i = 0;
@@ -321,7 +325,7 @@ public static class MarkdownCodec {
     static bool IsHorizontalRule(string t) {
         if (t.Length < 3) { return false; }
         int ch = t[0] & 255;
-        if (ch != 45 && ch != 42 && ch != 95) { return false; } // -, *, _
+        if (ch != 45 && ch != 42 && ch != 95) { return false; }
         int cnt = 0;
         for (int i = 0; i < t.Length; i = i + 1) {
             int b = t[i] & 255;
@@ -333,7 +337,7 @@ public static class MarkdownCodec {
 
     static int HeadingLevel(string t) {
         int c = 0;
-        while (c < t.Length && c < 6 && (t[c] & 255) == 35) { c = c + 1; } // '#'
+        while (c < t.Length && c < 6 && (t[c] & 255) == 35) { c = c + 1; }
         if (c > 0 && c < t.Length && (t[c] & 255) == 32) { return c; }
         return 0;
     }
@@ -343,7 +347,7 @@ public static class MarkdownCodec {
         if (t.Length >= 2) {
             int b0 = t[0] & 255;
             int b1 = t[1] & 255;
-            if ((b0 == 45 || b0 == 42 || b0 == 43) && b1 == 32) { // -, *, +
+            if ((b0 == 45 || b0 == 42 || b0 == 43) && b1 == 32) {
                 rest = t.Substring(2);
                 return true;
             }
@@ -374,33 +378,84 @@ public static class MarkdownCodec {
         for (int i = 0; i < t.Length; i = i + 1) {
             int b = t[i] & 255;
             if (b == 45) { hasDash = true; }
-            else if (b != 124 && b != 58 && b != 32 && b != 9) { return false; } // | : space tab
+            else if (b != 124 && b != 58 && b != 32 && b != 9) { return false; }
         }
         return hasDash;
     }
 
+    static string SliceTrimmed(string s, int start, int end) {
+        while (start < end) {
+            int b = s[start] & 255;
+            if (b == 32 || b == 9 || b == 10 || b == 13) { start = start + 1; }
+            else { break; }
+        }
+        while (end > start) {
+            int b = s[end - 1] & 255;
+            if (b == 32 || b == 9 || b == 10 || b == 13) { end = end - 1; }
+            else { break; }
+        }
+        if (start >= end) { return ""; }
+        string sub = s.Substring(start, end - start);
+        if ((sub[0] & 255) >= 128 || (sub[sub.Length - 1] & 255) >= 128) {
+            return sub.Trim();
+        }
+        return sub;
+    }
+
     static List<string> SplitTableRow(string line) {
         string s = line.Trim();
-        if (s.StartsWith("|")) { s = s.Substring(1); }
-        if (s.EndsWith("|") && !s.EndsWith("\\|")) { s = s.Substring(0, s.Length - 1); }
-        List<string> cells = new List<string>();
-        StringBuilder cur = new StringBuilder();
-        int i = 0;
-        while (i < s.Length) {
+        int startOff = s.StartsWith("|") ? 1 : 0;
+        int endOff = s.Length;
+        if (endOff > startOff && (s[endOff - 1] & 255) == 124) {
+            if (!(endOff - startOff >= 2 && (s[endOff - 2] & 255) == 92)) {
+                endOff = endOff - 1;
+            }
+        }
+        List<string> cells = new List<string>(8);
+        StringBuilder escBuf = null;
+        int cellStart = startOff;
+        int segStart = startOff;
+        bool hasEsc = false;
+        int i = startOff;
+        while (i < endOff) {
             int b = s[i] & 255;
-            if (b == 92 && i + 1 < s.Length && (s[i + 1] & 255) == 124) {
-                cur.Append("|");
+            if (b == 92 && i + 1 < endOff && (s[i + 1] & 255) == 124) {
+                if (!hasEsc) {
+                    hasEsc = true;
+                    if (escBuf == null) { escBuf = new StringBuilder(64); }
+                    else { escBuf.Clear(); }
+                }
+                if (i > segStart) {
+                    escBuf.Append(new StringView((nint)s + (nint)segStart, i - segStart));
+                }
+                escBuf.Append("|");
                 i = i + 2;
+                segStart = i;
             } else if (b == 124) {
-                cells.Add(cur.ToString().Trim());
-                cur = new StringBuilder();
+                if (hasEsc) {
+                    if (i > segStart) {
+                        escBuf.Append(new StringView((nint)s + (nint)segStart, i - segStart));
+                    }
+                    cells.Add(escBuf.ToString().Trim());
+                    hasEsc = false;
+                } else {
+                    cells.Add(MarkdownCodec.SliceTrimmed(s, cellStart, i));
+                }
                 i = i + 1;
+                cellStart = i;
+                segStart = i;
             } else {
-                cur.Append(new StringView((nint)s + (nint)i, 1));
                 i = i + 1;
             }
         }
-        cells.Add(cur.ToString().Trim());
+        if (hasEsc) {
+            if (endOff > segStart) {
+                escBuf.Append(new StringView((nint)s + (nint)segStart, endOff - segStart));
+            }
+            cells.Add(escBuf.ToString().Trim());
+        } else {
+            cells.Add(MarkdownCodec.SliceTrimmed(s, cellStart, endOff));
+        }
         return cells;
     }
 
@@ -421,18 +476,20 @@ public static class MarkdownCodec {
         tbl.borders.insideH.val = "single"; tbl.borders.insideH.sz = 4; tbl.borders.insideH.color = Argb.FromRgb(203, 213, 225);
         tbl.borders.insideV.val = "single"; tbl.borders.insideV.sz = 4; tbl.borders.insideV.color = Argb.FromRgb(203, 213, 225);
 
+        DocRunFormat headerRf = new DocRunFormat();
+        headerRf.bold = DocTriState.On;
+
         for (int r = 0; r < rows.Count; r = r + 1) {
             DocTableRow tr = tbl.AddRow();
             tr.isHeader = (r == 0);
             List<string> srcRow = rows[r];
+            DocRunFormat baseRf = r == 0 ? headerRf : MarkdownCodec.s_emptyRunFmt;
             for (int c = 0; c < maxCols; c = c + 1) {
                 DocTableCell tc = new DocTableCell();
                 tc.width = colW;
                 if (r == 0) { tc.shading = Argb.FromRgb(241, 245, 249); }
                 DocParagraph cp = new DocParagraph();
                 string cellTxt = c < srcRow.Count ? srcRow[c] : "";
-                DocRunFormat baseRf = new DocRunFormat();
-                if (r == 0) { baseRf.bold = DocTriState.On; }
                 MarkdownCodec.ParseInlineInto(cp, cellTxt, baseRf);
                 tc.blocks.Add(cp);
                 tr.cells.Add(tc);
@@ -441,30 +498,62 @@ public static class MarkdownCodec {
         return tbl;
     }
 
+    static bool IsInlineSpecialByte(int b) {
+        return b == 92 || b == 96 || b == 42 || b == 95 || b == 126 || b == 33 || b == 91;
+    }
+
+    static void FlushPlainAndBuf(DocParagraph p, string text, int plainStart, int plainEnd,
+        ref StringBuilder buf, DocRunFormat baseFmt) {
+        if (buf != null && buf.Length > 0) {
+            if (plainEnd > plainStart) {
+                buf.Append(new StringView((nint)text + (nint)plainStart, plainEnd - plainStart));
+            }
+            p.AddRunWith(buf.ToString(), baseFmt.Clone());
+            buf.Clear();
+        } else if (plainEnd > plainStart) {
+            string seg = (plainStart == 0 && plainEnd == text.Length)
+                ? text
+                : text.Substring(plainStart, plainEnd - plainStart);
+            p.AddRunWith(seg, baseFmt.Clone());
+        }
+    }
+
     static void ParseInlineInto(DocParagraph p, string text, DocRunFormat baseFmt) {
         if (text == null || text == "") { return; }
         int i = 0;
         int n = text.Length;
-        StringBuilder buf = new StringBuilder();
+        int plainStart = 0;
+        StringBuilder buf = null;
+
         while (i < n) {
             int b = text[i] & 255;
+            if (!MarkdownCodec.IsInlineSpecialByte(b)) {
+                i = i + 1;
+                continue;
+            }
+
             // Backslash escape
             if (b == 92 && i + 1 < n) {
+                if (buf == null) { buf = new StringBuilder(n); }
+                if (i > plainStart) {
+                    buf.Append(new StringView((nint)text + (nint)plainStart, i - plainStart));
+                }
                 buf.Append(new StringView((nint)text + (nint)(i + 1), 1));
                 i = i + 2;
+                plainStart = i;
                 continue;
             }
             // Inline code `...`
             if (b == 96) {
                 int end = text.IndexOf("`", i + 1);
                 if (end > i) {
-                    MarkdownCodec.FlushRun(p, buf, baseFmt, "");
-                    buf = new StringBuilder();
+                    MarkdownCodec.FlushPlainAndBuf(p, text, plainStart, i, ref buf, baseFmt);
                     DocRunFormat rf = baseFmt.Clone();
                     rf.fontName = "Consolas";
                     rf.highlight = "lightGray";
                     p.AddRunWith(text.Substring(i + 1, end - i - 1), rf);
                     i = end + 1;
+                    plainStart = i;
                     continue;
                 }
             }
@@ -473,12 +562,12 @@ public static class MarkdownCodec {
                 string delim = b == 42 ? "**" : "__";
                 int end = text.IndexOf(delim, i + 2);
                 if (end > i + 1) {
-                    MarkdownCodec.FlushRun(p, buf, baseFmt, "");
-                    buf = new StringBuilder();
+                    MarkdownCodec.FlushPlainAndBuf(p, text, plainStart, i, ref buf, baseFmt);
                     DocRunFormat rf = baseFmt.Clone();
                     rf.bold = DocTriState.On;
                     MarkdownCodec.ParseInlineInto(p, text.Substring(i + 2, end - i - 2), rf);
                     i = end + 2;
+                    plainStart = i;
                     continue;
                 }
             }
@@ -486,12 +575,12 @@ public static class MarkdownCodec {
             if (b == 126 && i + 1 < n && (text[i + 1] & 255) == 126) {
                 int end = text.IndexOf("~~", i + 2);
                 if (end > i + 1) {
-                    MarkdownCodec.FlushRun(p, buf, baseFmt, "");
-                    buf = new StringBuilder();
+                    MarkdownCodec.FlushPlainAndBuf(p, text, plainStart, i, ref buf, baseFmt);
                     DocRunFormat rf = baseFmt.Clone();
                     rf.strike = DocTriState.On;
                     MarkdownCodec.ParseInlineInto(p, text.Substring(i + 2, end - i - 2), rf);
                     i = end + 2;
+                    plainStart = i;
                     continue;
                 }
             }
@@ -500,27 +589,27 @@ public static class MarkdownCodec {
                 string delim = b == 42 ? "*" : "_";
                 int end = text.IndexOf(delim, i + 1);
                 if (end > i) {
-                    MarkdownCodec.FlushRun(p, buf, baseFmt, "");
-                    buf = new StringBuilder();
+                    MarkdownCodec.FlushPlainAndBuf(p, text, plainStart, i, ref buf, baseFmt);
                     DocRunFormat rf = baseFmt.Clone();
                     rf.italic = DocTriState.On;
                     MarkdownCodec.ParseInlineInto(p, text.Substring(i + 1, end - i - 1), rf);
                     i = end + 1;
+                    plainStart = i;
                     continue;
                 }
             }
-            // Image ![alt](src) -> alt text
+            // Image ![alt](src)
             if (b == 33 && i + 1 < n && (text[i + 1] & 255) == 91) {
                 int rb = text.IndexOf("]", i + 2);
                 if (rb > i + 1 && rb + 1 < n && (text[rb + 1] & 255) == 40) {
                     int rp = text.IndexOf(")", rb + 2);
                     if (rp > rb + 1) {
-                        MarkdownCodec.FlushRun(p, buf, baseFmt, "");
-                        buf = new StringBuilder();
+                        MarkdownCodec.FlushPlainAndBuf(p, text, plainStart, i, ref buf, baseFmt);
                         string alt = text.Substring(i + 2, rb - i - 2);
                         if (alt == "") { alt = "[Image]"; }
                         p.AddRunWith(alt, baseFmt.Clone());
                         i = rp + 1;
+                        plainStart = i;
                         continue;
                     }
                 }
@@ -531,8 +620,7 @@ public static class MarkdownCodec {
                 if (rb > i && rb + 1 < n && (text[rb + 1] & 255) == 40) {
                     int rp = text.IndexOf(")", rb + 2);
                     if (rp > rb + 1) {
-                        MarkdownCodec.FlushRun(p, buf, baseFmt, "");
-                        buf = new StringBuilder();
+                        MarkdownCodec.FlushPlainAndBuf(p, text, plainStart, i, ref buf, baseFmt);
                         string label = text.Substring(i + 1, rb - i - 1);
                         string url = text.Substring(rb + 2, rp - rb - 2);
                         DocRunFormat lrf = baseFmt.Clone();
@@ -541,78 +629,102 @@ public static class MarkdownCodec {
                         DocRun lr = p.AddRunWith(label, lrf);
                         lr.hyperlinkUrl = url;
                         i = rp + 1;
+                        plainStart = i;
                         continue;
                     }
                 }
             }
-            // Advance one UTF-8 character safely
-            int step = MarkdownCodec.Utf8CharLen(b);
-            if (i + step > n) { step = n - i; }
-            buf.Append(text.Substring(i, step));
-            i = i + step;
+
+            // Unmatched special byte stays part of plain text window
+            i = i + 1;
         }
-        MarkdownCodec.FlushRun(p, buf, baseFmt, "");
+        MarkdownCodec.FlushPlainAndBuf(p, text, plainStart, n, ref buf, baseFmt);
     }
 
-    static void FlushRun(DocParagraph p, StringBuilder buf, DocRunFormat baseFmt, string url) {
-        if (buf.Length == 0) { return; }
-        DocRun r = p.AddRunWith(buf.ToString(), baseFmt.Clone());
-        if (url != "") { r.hyperlinkUrl = url; }
-    }
-
-    static int Utf8CharLen(int b0) {
-        if ((b0 & 0x80) == 0) { return 1; }
-        if ((b0 & 0xE0) == 0xC0) { return 2; }
-        if ((b0 & 0xF0) == 0xE0) { return 3; }
-        if ((b0 & 0xF8) == 0xF0) { return 4; }
-        return 1;
+    static bool EqualsAsciiLower(string s, string lowerAscii) {
+        if (s == null || s.Length != lowerAscii.Length) { return false; }
+        int len = s.Length;
+        for (int i = 0; i < len; i = i + 1) {
+            int c = s[i] & 255;
+            if (c >= 65 && c <= 90) { c = c + 32; }
+            if (c != (lowerAscii[i] & 255)) { return false; }
+        }
+        return true;
     }
 
     static bool IsMonospaceCodeParagraph(DocParagraph p) {
         if (p == null || p.runs == null || p.runs.Count == 0) { return false; }
+        if (p.paraFormat == null || p.paraFormat.indLeft < 240) { return false; }
         for (int i = 0; i < p.runs.Count; i = i + 1) {
             DocRun r = p.runs[i];
             if (r == null || r.runFormat == null) { return false; }
-            string fn = r.runFormat.fontName == null ? "" : r.runFormat.fontName.ToLower();
-            if (fn != "consolas" && fn != "courier new" && fn != "monospace") { return false; }
+            string fn = r.runFormat.fontName;
+            if (!MarkdownCodec.EqualsAsciiLower(fn, "consolas")
+                && !MarkdownCodec.EqualsAsciiLower(fn, "courier new")
+                && !MarkdownCodec.EqualsAsciiLower(fn, "monospace")) {
+                return false;
+            }
         }
-        return p.paraFormat != null && p.paraFormat.indLeft >= 240;
+        return true;
     }
 
-    static string PlainParaText(DocParagraph p) {
-        if (p == null || p.runs == null) { return ""; }
-        StringBuilder sb = new StringBuilder();
+    static void AppendPlainParaText(StringBuilder sb, DocParagraph p) {
+        if (p == null || p.runs == null) { return; }
         for (int i = 0; i < p.runs.Count; i = i + 1) {
             if (p.runs[i] != null && p.runs[i].text != null) {
                 sb.Append(p.runs[i].text);
             }
         }
-        return sb.ToString();
+    }
+
+    static bool ParaStartsWithBullet(DocParagraph p) {
+        // "• " in UTF-8 is 4 bytes: 0xE2 0x80 0xA2 0x20
+        if (p == null || p.runs == null) { return false; }
+        int matched = 0;
+        for (int i = 0; i < p.runs.Count; i = i + 1) {
+            DocRun r = p.runs[i];
+            if (r == null || r.text == null || r.text.Length == 0) { continue; }
+            string t = r.text;
+            for (int k = 0; k < t.Length; k = k + 1) {
+                int b = t[k] & 255;
+                int expect = matched == 0 ? 0xE2 : (matched == 1 ? 0x80 : (matched == 2 ? 0xA2 : 0x20));
+                if (b != expect) { return false; }
+                matched = matched + 1;
+                if (matched == 4) { return true; }
+            }
+        }
+        return false;
     }
 
     static int StyleHeadingLevel(string sid) {
-        if (sid == null || sid == "") { return 0; }
-        string lo = sid.ToLower();
-        if (lo == "heading1" || lo == "heading 1" || lo == "title") { return 1; }
-        if (lo == "heading2" || lo == "heading 2" || lo == "subtitle") { return 2; }
-        if (lo == "heading3" || lo == "heading 3") { return 3; }
-        if (lo == "heading4" || lo == "heading 4") { return 4; }
-        if (lo == "heading5" || lo == "heading 5") { return 5; }
-        if (lo == "heading6" || lo == "heading 6") { return 6; }
+        if (sid == null || sid.Length < 5) { return 0; }
+        if (MarkdownCodec.EqualsAsciiLower(sid, "title")) { return 1; }
+        if (MarkdownCodec.EqualsAsciiLower(sid, "subtitle")) { return 2; }
+        if (sid.Length == 8 || sid.Length == 9) {
+            // "heading1".."heading6" or "heading 1".."heading 6"
+            if (sid.Length == 8) {
+                int d = sid[7] & 255;
+                if (d >= 49 && d <= 54) {
+                    int c0 = sid[0] & 255; if (c0 >= 65 && c0 <= 90) { c0 = c0 + 32; }
+                    if (c0 == 104 && MarkdownCodec.EqualsAsciiLower(sid.Substring(0, 7), "heading")) {
+                        return d - 48;
+                    }
+                }
+            } else {
+                int d = sid[8] & 255;
+                if ((sid[7] & 255) == 32 && d >= 49 && d <= 54) {
+                    int c0 = sid[0] & 255; if (c0 >= 65 && c0 <= 90) { c0 = c0 + 32; }
+                    if (c0 == 104 && MarkdownCodec.EqualsAsciiLower(sid.Substring(0, 7), "heading")) {
+                        return d - 48;
+                    }
+                }
+            }
+        }
         return 0;
     }
 
-    static string SerializeRuns(DocParagraph p, bool suppressBold) {
-        return MarkdownCodec.SerializeRunsSkipPrefix(p, 0, suppressBold);
-    }
-
-    static string SerializeRunsSkipPrefix(DocParagraph p, int skipBytes) {
-        return MarkdownCodec.SerializeRunsSkipPrefix(p, skipBytes, false);
-    }
-
-    static string SerializeRunsSkipPrefix(DocParagraph p, int skipBytes, bool suppressBold) {
-        if (p == null || p.runs == null) { return ""; }
-        StringBuilder sb = new StringBuilder();
+    static void SerializeRunsInto(StringBuilder sb, DocParagraph p, int skipBytes, bool suppressBold) {
+        if (p == null || p.runs == null) { return; }
         int remSkip = skipBytes;
         for (int i = 0; i < p.runs.Count; i = i + 1) {
             DocRun r = p.runs[i];
@@ -624,40 +736,55 @@ public static class MarkdownCodec {
                 continue;
             }
             string t = r.text == null ? "" : r.text;
+            int tOff = 0;
+            int tLen = t.Length;
             if (remSkip > 0) {
-                if (t.Length <= remSkip) {
-                    remSkip = remSkip - t.Length;
+                if (tLen <= remSkip) {
+                    remSkip = remSkip - tLen;
                     continue;
                 }
-                t = t.Substring(remSkip);
+                tOff = remSkip;
+                tLen = tLen - remSkip;
                 remSkip = 0;
             }
-            if (t == "") { continue; }
+            if (tLen == 0) { continue; }
+
             DocRunFormat rf = r.runFormat;
-            bool isCode = rf != null && rf.fontName != null && rf.fontName.ToLower() == "consolas";
+            bool isCode = rf != null && MarkdownCodec.EqualsAsciiLower(rf.fontName, "consolas");
             bool isBold = !suppressBold && rf != null && rf.bold == DocTriState.On;
             bool isItalic = rf != null && rf.italic == DocTriState.On;
             bool isStrike = rf != null && rf.strike == DocTriState.On;
             bool hasLink = r.hyperlinkUrl != null && r.hyperlinkUrl != "";
 
-            string piece = t;
+            if (hasLink) { sb.Append("["); }
             if (isCode) {
-                piece = "`" + piece + "`";
+                sb.Append("`");
+                if (tOff == 0) { sb.Append(t); }
+                else { sb.Append(new StringView((nint)t + (nint)tOff, tLen)); }
+                sb.Append("`");
             } else {
-                if (isStrike) { piece = "~~" + piece + "~~"; }
-                if (isBold && isItalic) { piece = "***" + piece + "***"; }
-                else if (isBold) { piece = "**" + piece + "**"; }
-                else if (isItalic) { piece = "*" + piece + "*"; }
+                if (isBold && isItalic) { sb.Append("***"); }
+                else if (isBold) { sb.Append("**"); }
+                else if (isItalic) { sb.Append("*"); }
+                if (isStrike) { sb.Append("~~"); }
+
+                if (tOff == 0) { sb.Append(t); }
+                else { sb.Append(new StringView((nint)t + (nint)tOff, tLen)); }
+
+                if (isStrike) { sb.Append("~~"); }
+                if (isBold && isItalic) { sb.Append("***"); }
+                else if (isBold) { sb.Append("**"); }
+                else if (isItalic) { sb.Append("*"); }
             }
             if (hasLink) {
-                piece = "[" + piece + "](" + r.hyperlinkUrl + ")";
+                sb.Append("](");
+                sb.Append(r.hyperlinkUrl);
+                sb.Append(")");
             }
-            sb.Append(piece);
         }
-        return sb.ToString();
     }
 
-    static void SerializeTable(StringBuilder sb, DocTable tbl) {
+    static void SerializeTable(StringBuilder sb, DocTable tbl, StringBuilder cellScratch) {
         if (tbl == null || tbl.rows == null || tbl.rows.Count == 0) { return; }
         int colCount = 0;
         for (int r = 0; r < tbl.rows.Count; r = r + 1) {
@@ -668,13 +795,10 @@ public static class MarkdownCodec {
             DocTableRow tr = tbl.rows[r];
             sb.Append("|");
             for (int c = 0; c < colCount; c = c + 1) {
-                string cellStr = "";
-                if (c < tr.cells.Count) {
-                    cellStr = MarkdownCodec.CellMarkdown(tr.cells[c], r == 0);
-                }
-                cellStr = cellStr.Replace("|", "\\|");
                 sb.Append(" ");
-                sb.Append(cellStr);
+                if (c < tr.cells.Count) {
+                    MarkdownCodec.AppendEscapedCellMarkdown(sb, tr.cells[c], r == 0, cellScratch);
+                }
                 sb.Append(" |");
             }
             sb.Append("\n");
@@ -688,15 +812,36 @@ public static class MarkdownCodec {
         }
     }
 
-    static string CellMarkdown(DocTableCell tc, bool isHeader) {
-        if (tc == null || tc.blocks == null) { return ""; }
-        StringBuilder sb = new StringBuilder();
+    static void AppendEscapedCellMarkdown(StringBuilder dst, DocTableCell tc, bool isHeader, StringBuilder scratch) {
+        if (tc == null || tc.blocks == null) { return; }
+        scratch.Clear();
         for (int i = 0; i < tc.blocks.Count; i = i + 1) {
             if (tc.blocks[i] != null && tc.blocks[i].kind == DocBlockKind.Paragraph) {
-                if (sb.Length > 0) { sb.Append(" "); }
-                sb.Append(MarkdownCodec.SerializeRuns((DocParagraph)tc.blocks[i], isHeader));
+                if (scratch.Length > 0) { scratch.Append(" "); }
+                MarkdownCodec.SerializeRunsInto(scratch, (DocParagraph)tc.blocks[i], 0, isHeader);
             }
         }
-        return sb.ToString().Trim();
+        if (scratch.Length == 0) { return; }
+        string raw = scratch.ToString();
+        int s = 0;
+        int e = raw.Length;
+        while (s < e && ((raw[s] & 255) == 32 || (raw[s] & 255) == 9 || (raw[s] & 255) == 10 || (raw[s] & 255) == 13)) { s = s + 1; }
+        while (e > s && ((raw[e - 1] & 255) == 32 || (raw[e - 1] & 255) == 9 || (raw[e - 1] & 255) == 10 || (raw[e - 1] & 255) == 13)) { e = e - 1; }
+        if (s >= e) { return; }
+        int segStart = s;
+        for (int i = s; i < e; i = i + 1) {
+            if ((raw[i] & 255) == 124) {
+                if (i > segStart) {
+                    dst.Append(new StringView((nint)raw + (nint)segStart, i - segStart));
+                }
+                dst.Append("\\|");
+                segStart = i + 1;
+            }
+        }
+        if (segStart == 0 && e == raw.Length) {
+            dst.Append(raw);
+        } else if (e > segStart) {
+            dst.Append(new StringView((nint)raw + (nint)segStart, e - segStart));
+        }
     }
 }

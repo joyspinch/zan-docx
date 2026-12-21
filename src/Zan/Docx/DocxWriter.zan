@@ -59,6 +59,7 @@ public partial class DocxWriter {
     private Dictionary<int, List<DocFootnote>> footnotesByPara;
     private Dictionary<int, List<DocEndnote>> endnotesByPara;
     private Dictionary<int, List<DocRevision>> revisionsByPara;
+    private List<DocRun> effRunsScratch;
 
     public DocxWriter() {
         this.error = "";
@@ -87,6 +88,7 @@ public partial class DocxWriter {
         this.footnotesByPara = null;
         this.endnotesByPara = null;
         this.revisionsByPara = null;
+        this.effRunsScratch = new List<DocRun>();
     }
 
     private void BuildParaAnnotationIndices(DocDocument doc) {
@@ -148,9 +150,10 @@ public partial class DocxWriter {
     // 写出。失败返回 null（判空后取 error）。
     public byte[] Save(DocDocument doc) {
         this.error = "";
-        this.warnings = new List<string>();
-        this.numIdsUsed = new Dictionary<int, bool>();
-        this.numIdOrder = new List<int>();
+        this.warnings.Clear();
+        this.numIdsUsed.Clear();
+        this.numIdOrder.Clear();
+        this.effRunsScratch.Clear();
         this.curDoc = doc;
         this.BuildParaAnnotationIndices(doc);
         this.headerRid = "";
@@ -165,8 +168,8 @@ public partial class DocxWriter {
         this.emitFootnotes = false;
         this.endnotesRid = "";
         this.emitEndnotes = false;
-        this.hyperlinkRids = new Dictionary<string, string>();
-        this.hyperlinkUrls = new List<string>();
+        this.hyperlinkRids.Clear();
+        this.hyperlinkUrls.Clear();
         this.nextBookmarkId = 100;
         this.nextDrawingId = 10;
         if (doc == null) {
@@ -1023,19 +1026,19 @@ public partial class DocxWriter {
     }
 
     private string DocumentXml(DocDocument doc) {
-        StringBuilder sb = new StringBuilder();
+        int estCap = 4096;
+        if (doc != null && doc.blocks != null && doc.blocks.Count * 256 > estCap) {
+            estCap = doc.blocks.Count * 256;
+        }
+        StringBuilder sb = new StringBuilder(estCap);
         sb.Append(DocxWriter.Head());
-        sb.Append("<w:document xmlns:w=\"" + DocxWriter.Wns() +
-            "\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"" +
-            " xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"" +
-            " xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\"" +
-            " xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"" +
-            " xmlns:pic=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"");
+        sb.Append("<w:document xmlns:w=\"");
+        sb.Append(DocxWriter.Wns());
+        sb.Append("\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\" xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:pic=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"");
         if (DocxWriter.DocHasMath(doc)) {
             sb.Append(" xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\"");
         }
-        sb.Append(">");
-        sb.Append("<w:body>");
+        sb.Append("><w:body>");
         this.WriteBodyBlocks(sb, doc, false);
         this.SectPrXml(sb, doc.page);
         sb.Append("</w:body></w:document>");
@@ -1192,8 +1195,9 @@ public partial class DocxWriter {
             && !(this.RawEnabled() && DocxWriter.ParaRawContainsBookmark(p, p.bookmarkName))) {
             emitBmId = this.nextBookmarkId;
             this.nextBookmarkId = this.nextBookmarkId + 1;
-            sb.Append("<w:bookmarkStart w:id=\"" + emitBmId.ToString() + "\" w:name=\"" +
-                DocxWriter.EscAttrV(p.bookmarkName) + "\"/>");
+            sb.Append("<w:bookmarkStart w:id=\"").Append(emitBmId).Append("\" w:name=\"");
+            DocxWriter.AppendEscAttr(sb, p.bookmarkName);
+            sb.Append("\"/>");
         }
         List<DocComment> matchedComments = null;
         if (this.emitComments && paraIdx >= 0 && this.commentsByPara != null) {
@@ -1201,14 +1205,14 @@ public partial class DocxWriter {
             if (this.commentsByPara.TryGetValue(paraIdx, out cBucket) && cBucket != null && cBucket.Count > 0) {
                 matchedComments = cBucket;
                 for (int ci = 0; ci < cBucket.Count; ci = ci + 1) {
-                    sb.Append("<w:commentRangeStart w:id=\"" + cBucket[ci].id.ToString() + "\"/>");
+                    sb.Append("<w:commentRangeStart w:id=\"").Append(cBucket[ci].id).Append("\"/>");
                 }
             }
         }
         List<DocRun> effRuns = this.BuildEffectiveRuns(p, paraIdx);
         this.WriteParaRunsEx(sb, effRuns, stripOldComments);
         if (emitBmId >= 0) {
-            sb.Append("<w:bookmarkEnd w:id=\"" + emitBmId.ToString() + "\"/>");
+            sb.Append("<w:bookmarkEnd w:id=\"").Append(emitBmId).Append("\"/>");
         }
         if (matchedComments != null) {
             for (int ci = 0; ci < matchedComments.Count; ci = ci + 1) {

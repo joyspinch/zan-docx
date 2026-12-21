@@ -24,8 +24,80 @@ namespace Zan.Docx;
 // 已知边界：图片（imageRid）不写出（引用随之丢弃，见 API）；表格级格式
 // 不写出；numbering.xml 写骨架定义（每个 numId 一个 decimal 单层列表）。
 public partial class DocxWriter {
+    private static string[] s_byteHex256 = null;
+
+    private static string[] EnsureByteHex256() {
+        if (DocxWriter.s_byteHex256 != null) { return DocxWriter.s_byteHex256; }
+        string[] t = new string[256];
+        byte[] buf = new byte[2];
+        for (int i = 0; i < 256; i = i + 1) {
+            int hi = (i >> 4) & 15;
+            int lo = i & 15;
+            buf[0] = (byte)(hi < 10 ? (48 + hi) : (55 + hi));
+            buf[1] = (byte)(lo < 10 ? (48 + lo) : (55 + lo));
+            t[i] = buf.ToStr(0, 2);
+        }
+        DocxWriter.s_byteHex256 = t;
+        return t;
+    }
+
+    private static void AppendHex6(StringBuilder sb, Argb c) {
+        string[] h = DocxWriter.EnsureByteHex256();
+        int v = c.value;
+        sb.Append(h[(v >> 16) & 255]).Append(h[(v >> 8) & 255]).Append(h[v & 255]);
+    }
+
+    private static void AppendEscAttr(StringBuilder sb, string s) {
+        if (s == null || s.Length == 0) { return; }
+        int n = s.Length;
+        int first = -1;
+        for (int i = 0; i < n; i = i + 1) {
+            int c = s[i] & 255;
+            if (c == 38 || c == 60 || c == 62 || c == 34 || c < 32) { first = i; break; }
+        }
+        if (first < 0) {
+            sb.Append(s);
+            return;
+        }
+        int segStart = 0;
+        for (int i = first; i < n; i = i + 1) {
+            int c = s[i] & 255;
+            if (c == 38 || c == 60 || c == 62 || c == 34 || c < 32) {
+                if (i > segStart) { sb.Append(new StringView((nint)s + (nint)segStart, i - segStart)); }
+                if (c == 38) { sb.Append("&amp;"); }
+                else if (c == 60) { sb.Append("&lt;"); }
+                else if (c == 62) { sb.Append("&gt;"); }
+                else if (c == 34) { sb.Append("&quot;"); }
+                segStart = i + 1;
+            }
+        }
+        if (segStart < n) { sb.Append(new StringView((nint)s + (nint)segStart, n - segStart)); }
+    }
+
+    private static void AppendTriXml(StringBuilder sb, string name, DocTriState t) {
+        sb.Append("<w:").Append(name).Append(t == DocTriState.On ? "/>" : " w:val=\"0\"/>");
+    }
+
     private List<DocRun> BuildEffectiveRuns(DocParagraph p, int paraIdx) {
-        List<DocRun> effRuns = new List<DocRun>();
+        List<DocRevision> pRevs = null;
+        bool hasRevs = paraIdx >= 0 && this.revisionsByPara != null
+            && this.revisionsByPara.TryGetValue(paraIdx, out pRevs)
+            && pRevs != null && pRevs.Count > 0;
+        if (!hasRevs) {
+            int nRuns = p.runs.Count;
+            bool hasEmpty = false;
+            for (int i = 0; i < nRuns; i = i + 1) {
+                if (p.runs[i].IsEmpty()) { hasEmpty = true; break; }
+            }
+            if (!hasEmpty) { return p.runs; }
+            this.effRunsScratch.Clear();
+            for (int i = 0; i < nRuns; i = i + 1) {
+                DocRun r0 = p.runs[i];
+                if (!r0.IsEmpty()) { this.effRunsScratch.Add(r0); }
+            }
+            return this.effRunsScratch;
+        }
+        List<DocRun> effRuns = new List<DocRun>(p.runs.Count);
         Dictionary<int, bool> emittedRevIds = new Dictionary<int, bool>();
         for (int i = 0; i < p.runs.Count; i = i + 1) {
             DocRun r = p.runs[i];
@@ -34,13 +106,6 @@ public partial class DocxWriter {
             if (r.revType == "ins" || r.revType == "del") {
                 emittedRevIds[r.revId] = true;
             }
-        }
-        if (paraIdx < 0 || this.revisionsByPara == null) {
-            return effRuns;
-        }
-        List<DocRevision> pRevs = null;
-        if (!this.revisionsByPara.TryGetValue(paraIdx, out pRevs) || pRevs == null || pRevs.Count == 0) {
-            return effRuns;
         }
         bool rawHasIns = this.RawEnabled() && p.rawHead.IndexOf("<w:ins") >= 0;
         bool rawHasDel = this.RawEnabled() && p.rawHead.IndexOf("<w:del") >= 0;
@@ -353,10 +418,14 @@ public partial class DocxWriter {
             if (hasLink) {
                 sb.Append("<w:hyperlink");
                 if (rid.Length > 0) {
-                    sb.Append(" r:id=\"" + DocxWriter.EscAttrV(rid) + "\"");
+                    sb.Append(" r:id=\"");
+                    DocxWriter.AppendEscAttr(sb, rid);
+                    sb.Append("\"");
                 }
                 if (hAnchor.Length > 0) {
-                    sb.Append(" w:anchor=\"" + DocxWriter.EscAttrV(hAnchor) + "\"");
+                    sb.Append(" w:anchor=\"");
+                    DocxWriter.AppendEscAttr(sb, hAnchor);
+                    sb.Append("\"");
                 }
                 sb.Append(">");
                 int j = i;
@@ -391,9 +460,13 @@ public partial class DocxWriter {
                 int rId = r.revId;
                 string rAuthor = r.revAuthor.Length > 0 ? r.revAuthor : "作者";
                 string rDate = r.revDate;
-                sb.Append("<w:" + rType + " w:id=\"" + rId.ToString() + "\" w:author=\"" + DocxWriter.EscAttrV(rAuthor) + "\"");
+                sb.Append("<w:").Append(rType).Append(" w:id=\"").Append(rId).Append("\" w:author=\"");
+                DocxWriter.AppendEscAttr(sb, rAuthor);
+                sb.Append("\"");
                 if (rDate.Length > 0) {
-                    sb.Append(" w:date=\"" + DocxWriter.EscAttrV(rDate) + "\"");
+                    sb.Append(" w:date=\"");
+                    DocxWriter.AppendEscAttr(sb, rDate);
+                    sb.Append("\"");
                 }
                 sb.Append(">");
                 int j = i;
@@ -402,7 +475,7 @@ public partial class DocxWriter {
                     this.RunXmlWithTagEx(sb, runs[j], rType == "del", stripOldComments);
                     j = j + 1;
                 }
-                sb.Append("</w:" + rType + ">");
+                sb.Append("</w:").Append(rType).Append(">");
                 i = j;
             } else {
                 this.RunXmlWithTagEx(sb, r, false, stripOldComments);
@@ -717,15 +790,20 @@ public partial class DocxWriter {
     }
 
     private void RunTextXmlWithTag(StringBuilder sb, string text, bool isDel) {
+        int n = text.Length;
         int from = 0;
-        for (int i = 0; i < text.Length; i = i + 1) {
+        for (int i = 0; i < n; i = i + 1) {
             if ((text[i] & 255) == 9) {
                 if (i > from) { this.WriteTextElem(sb, text.Substring(from, i - from), isDel); }
                 sb.Append("<w:tab/>");
                 from = i + 1;
             }
         }
-        if (text.Length > from) { this.WriteTextElem(sb, text.Substring(from, text.Length - from), isDel); }
+        if (from == 0) {
+            if (n > 0) { this.WriteTextElem(sb, text, isDel); }
+        } else if (n > from) {
+            this.WriteTextElem(sb, text.Substring(from, n - from), isDel);
+        }
     }
 
     // 一个 <w:t>（空段不输出）。
@@ -737,52 +815,74 @@ public partial class DocxWriter {
         if (seg == null || seg.Length == 0) { return; }
         string clean = DocxXml.CleanText(seg);
         if (clean.Length == 0) { return; }
-        string tag = isDel ? "w:delText" : "w:t";
-        if (DocxXml.NeedsSpacePreserve(clean)) {
-            sb.Append("<" + tag + " xml:space=\"preserve\">");
+        bool preserve = DocxXml.NeedsSpacePreserve(clean);
+        if (isDel) {
+            sb.Append(preserve ? "<w:delText xml:space=\"preserve\">" : "<w:delText>");
+            XmlDocument.EscapeText(sb, clean);
+            sb.Append("</w:delText>");
         } else {
-            sb.Append("<" + tag + ">");
+            sb.Append(preserve ? "<w:t xml:space=\"preserve\">" : "<w:t>");
+            XmlDocument.EscapeText(sb, clean);
+            sb.Append("</w:t>");
         }
-        XmlDocument.EscapeText(sb, clean);
-        sb.Append("</" + tag + ">");
     }
 
     // w:rPr（只出已设字段；顺序按 CT_RPr：rStyle→rFonts→b→i→strike→color→sz→highlight→u）。
     public void RunFormatXml(StringBuilder sb, DocRunFormat f) {
         sb.Append("<w:rPr>");
         if (f.rStyle.Length > 0) {
-            sb.Append("<w:rStyle w:val=\"" + DocxWriter.EscAttrV(f.rStyle) + "\"/>");
+            sb.Append("<w:rStyle w:val=\"");
+            DocxWriter.AppendEscAttr(sb, f.rStyle);
+            sb.Append("\"/>");
         }
         if (f.fontName.Length > 0 || f.eastAsia.Length > 0) {
             sb.Append("<w:rFonts");
-            if (f.fontName.Length > 0) { sb.Append(" w:ascii=\"" + DocxWriter.EscAttrV(f.fontName) + "\""); }
-            if (f.eastAsia.Length > 0) { sb.Append(" w:eastAsia=\"" + DocxWriter.EscAttrV(f.eastAsia) + "\""); }
+            if (f.fontName.Length > 0) {
+                sb.Append(" w:ascii=\"");
+                DocxWriter.AppendEscAttr(sb, f.fontName);
+                sb.Append("\"");
+            }
+            if (f.eastAsia.Length > 0) {
+                sb.Append(" w:eastAsia=\"");
+                DocxWriter.AppendEscAttr(sb, f.eastAsia);
+                sb.Append("\"");
+            }
             sb.Append("/>");
         }
-        if (f.bold != DocTriState.Inherit) { sb.Append(DocxWriter.TriXml("b", f.bold)); }
-        if (f.italic != DocTriState.Inherit) { sb.Append(DocxWriter.TriXml("i", f.italic)); }
-        if (f.strike != DocTriState.Inherit) { sb.Append(DocxWriter.TriXml("strike", f.strike)); }
+        if (f.bold != DocTriState.Inherit) { DocxWriter.AppendTriXml(sb, "b", f.bold); }
+        if (f.italic != DocTriState.Inherit) { DocxWriter.AppendTriXml(sb, "i", f.italic); }
+        if (f.strike != DocTriState.Inherit) { DocxWriter.AppendTriXml(sb, "strike", f.strike); }
         if (!f.color.IsNone()) {
             if (f.color.A() != 255) { this.Warn("write: 颜色含非 255 alpha，docx 不承载透明度（丢弃 alpha）"); }
-            sb.Append("<w:color w:val=\"" + DocxWriter.RgbHex(f.color) + "\"/>");
+            sb.Append("<w:color w:val=\"");
+            DocxWriter.AppendHex6(sb, f.color);
+            sb.Append("\"/>");
         }
         if (f.charSpacingTwips != 0) {
-            sb.Append("<w:spacing w:val=\"" + f.charSpacingTwips.ToString() + "\"/>");
+            sb.Append("<w:spacing w:val=\"").Append(f.charSpacingTwips).Append("\"/>");
         }
         if (f.szHalf != 0) {
-            sb.Append("<w:sz w:val=\"" + f.szHalf.ToString() + "\"/>");
+            sb.Append("<w:sz w:val=\"").Append(f.szHalf).Append("\"/>");
         }
         if (f.highlight.Length > 0) {
-            sb.Append("<w:highlight w:val=\"" + DocxWriter.EscAttrV(f.highlight) + "\"/>");
+            sb.Append("<w:highlight w:val=\"");
+            DocxWriter.AppendEscAttr(sb, f.highlight);
+            sb.Append("\"/>");
         }
         if (f.underline.Length > 0) {
-            sb.Append("<w:u w:val=\"" + DocxWriter.EscAttrV(f.underline) + "\"/>");
+            sb.Append("<w:u w:val=\"");
+            DocxWriter.AppendEscAttr(sb, f.underline);
+            sb.Append("\"/>");
         }
         if (!f.shading.IsNone()) {
-            sb.Append("<w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"" + DocxWriter.RgbHex(f.shading) + "\"/>");
+            sb.Append("<w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"");
+            DocxWriter.AppendHex6(sb, f.shading);
+            sb.Append("\"/>");
         }
         if (f.vertAlign.Length > 0) {
-            sb.Append("<w:vertAlign w:val=\"" + DocxWriter.EscAttrV(f.vertAlign) + "\"/>");
+            sb.Append("<w:vertAlign w:val=\"");
+            DocxWriter.AppendEscAttr(sb, f.vertAlign);
+            sb.Append("\"/>");
         }
         sb.Append("</w:rPr>");
     }
@@ -791,29 +891,31 @@ public partial class DocxWriter {
     public void ParaFormatXml(StringBuilder sb, DocParaFormat f) {
         sb.Append("<w:pPr>");
         if (f.styleId.Length > 0) {
-            sb.Append("<w:pStyle w:val=\"" + DocxWriter.EscAttrV(f.styleId) + "\"/>");
+            sb.Append("<w:pStyle w:val=\"");
+            DocxWriter.AppendEscAttr(sb, f.styleId);
+            sb.Append("\"/>");
         }
         if (f.keepNext != DocTriState.Inherit) {
-            sb.Append(DocxWriter.TriXml("keepNext", f.keepNext));
+            DocxWriter.AppendTriXml(sb, "keepNext", f.keepNext);
         }
         if (f.keepLines != DocTriState.Inherit) {
-            sb.Append(DocxWriter.TriXml("keepLines", f.keepLines));
+            DocxWriter.AppendTriXml(sb, "keepLines", f.keepLines);
         }
         if (f.pageBreakBefore != DocTriState.Inherit) {
-            sb.Append(DocxWriter.TriXml("pageBreakBefore", f.pageBreakBefore));
+            DocxWriter.AppendTriXml(sb, "pageBreakBefore", f.pageBreakBefore);
         }
         if (f.widowControl != DocTriState.Inherit) {
-            sb.Append(DocxWriter.TriXml("widowControl", f.widowControl));
+            DocxWriter.AppendTriXml(sb, "widowControl", f.widowControl);
         }
         if (f.numId != -1 || f.ilvl != -1) {
             sb.Append("<w:numPr>");
             if (f.ilvl != -1) {
-                sb.Append("<w:ilvl w:val=\"" + f.ilvl.ToString() + "\"/>");
+                sb.Append("<w:ilvl w:val=\"").Append(f.ilvl).Append("\"/>");
             } else if (f.numId != -1) {
                 sb.Append("<w:ilvl w:val=\"0\"/>");
             }
             if (f.numId != -1) {
-                sb.Append("<w:numId w:val=\"" + f.numId.ToString() + "\"/>");
+                sb.Append("<w:numId w:val=\"").Append(f.numId).Append("\"/>");
             }
             sb.Append("</w:numPr>");
         }
@@ -821,36 +923,44 @@ public partial class DocxWriter {
             DocxWriter.WriteBorderSetXml(sb, "pBdr", f.borders, false);
         }
         if (!f.shading.IsNone()) {
-            sb.Append("<w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"" + DocxWriter.RgbHex(f.shading) + "\"/>");
+            sb.Append("<w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"");
+            DocxWriter.AppendHex6(sb, f.shading);
+            sb.Append("\"/>");
         }
         if (f.tabStopsTwips != null && f.tabStopsTwips.Count > 0) {
             sb.Append("<w:tabs>");
             for (int ti = 0; ti < f.tabStopsTwips.Count; ti = ti + 1) {
                 if (f.tabStopsTwips[ti] > 0) {
-                    sb.Append("<w:tab w:val=\"left\" w:pos=\"" + f.tabStopsTwips[ti].ToString() + "\"/>");
+                    sb.Append("<w:tab w:val=\"left\" w:pos=\"").Append(f.tabStopsTwips[ti]).Append("\"/>");
                 }
             }
             sb.Append("</w:tabs>");
         }
         if (f.beforeSpecified || f.before != 0 || f.afterSpecified || f.after != 0 || f.line != 0 || f.lineRule.Length > 0) {
             sb.Append("<w:spacing");
-            if (f.beforeSpecified || f.before != 0) { sb.Append(" w:before=\"" + f.before.ToString() + "\""); }
-            if (f.afterSpecified || f.after != 0) { sb.Append(" w:after=\"" + f.after.ToString() + "\""); }
-            if (f.line != 0) { sb.Append(" w:line=\"" + f.line.ToString() + "\""); }
-            if (f.lineRule.Length > 0) { sb.Append(" w:lineRule=\"" + DocxWriter.EscAttrV(f.lineRule) + "\""); }
+            if (f.beforeSpecified || f.before != 0) { sb.Append(" w:before=\"").Append(f.before).Append("\""); }
+            if (f.afterSpecified || f.after != 0) { sb.Append(" w:after=\"").Append(f.after).Append("\""); }
+            if (f.line != 0) { sb.Append(" w:line=\"").Append(f.line).Append("\""); }
+            if (f.lineRule.Length > 0) {
+                sb.Append(" w:lineRule=\"");
+                DocxWriter.AppendEscAttr(sb, f.lineRule);
+                sb.Append("\"");
+            }
             sb.Append("/>");
         }
         if (f.indLeft != 0 || f.indRight != 0 || f.hanging != 0 || (f.firstLine != 0 && f.hanging == 0)) {
             sb.Append("<w:ind");
-            if (f.indLeft != 0) { sb.Append(" w:left=\"" + f.indLeft.ToString() + "\""); }
-            if (f.indRight != 0) { sb.Append(" w:right=\"" + f.indRight.ToString() + "\""); }
+            if (f.indLeft != 0) { sb.Append(" w:left=\"").Append(f.indLeft).Append("\""); }
+            if (f.indRight != 0) { sb.Append(" w:right=\"").Append(f.indRight).Append("\""); }
             // firstLine 与 hanging 互斥：hanging 优先（Word 惯例）。
-            if (f.hanging != 0) { sb.Append(" w:hanging=\"" + f.hanging.ToString() + "\""); }
-            else if (f.firstLine != 0) { sb.Append(" w:firstLine=\"" + f.firstLine.ToString() + "\""); }
+            if (f.hanging != 0) { sb.Append(" w:hanging=\"").Append(f.hanging).Append("\""); }
+            else if (f.firstLine != 0) { sb.Append(" w:firstLine=\"").Append(f.firstLine).Append("\""); }
             sb.Append("/>");
         }
         if (f.jc.Length > 0) {
-            sb.Append("<w:jc w:val=\"" + DocxWriter.EscAttrV(f.jc) + "\"/>");
+            sb.Append("<w:jc w:val=\"");
+            DocxWriter.AppendEscAttr(sb, f.jc);
+            sb.Append("\"/>");
         }
         if (f.sectPr != null) {
             this.SectPrXmlCore(sb, f.sectPr, true);
@@ -878,17 +988,23 @@ public partial class DocxWriter {
 
     private static void WriteBorderEdgeXml(StringBuilder sb, string tag, DocBorderEdge edge) {
         if (edge == null || !edge.IsSet()) { return; }
-        sb.Append("<w:" + tag);
+        sb.Append("<w:").Append(tag);
         string v = edge.val != "" ? edge.val : "single";
-        sb.Append(" w:val=\"" + DocxWriter.EscAttrV(v) + "\"");
-        if (edge.sz > 0) { sb.Append(" w:sz=\"" + edge.sz.ToString() + "\""); }
-        if (!edge.color.IsNone()) { sb.Append(" w:color=\"" + DocxWriter.RgbHex(edge.color) + "\""); }
+        sb.Append(" w:val=\"");
+        DocxWriter.AppendEscAttr(sb, v);
+        sb.Append("\"");
+        if (edge.sz > 0) { sb.Append(" w:sz=\"").Append(edge.sz).Append("\""); }
+        if (!edge.color.IsNone()) {
+            sb.Append(" w:color=\"");
+            DocxWriter.AppendHex6(sb, edge.color);
+            sb.Append("\"");
+        }
         sb.Append("/>");
     }
 
     private static void WriteBorderSetXml(StringBuilder sb, string tag, DocBorderSet bs, bool includeInside) {
         if (bs == null || !bs.AnySet()) { return; }
-        sb.Append("<w:" + tag + ">");
+        sb.Append("<w:").Append(tag).Append(">");
         DocxWriter.WriteBorderEdgeXml(sb, "top", bs.top);
         DocxWriter.WriteBorderEdgeXml(sb, "left", bs.left);
         DocxWriter.WriteBorderEdgeXml(sb, "bottom", bs.bottom);
@@ -897,12 +1013,11 @@ public partial class DocxWriter {
             DocxWriter.WriteBorderEdgeXml(sb, "insideH", bs.insideH);
             DocxWriter.WriteBorderEdgeXml(sb, "insideV", bs.insideV);
         }
-        sb.Append("</w:" + tag + ">");
+        sb.Append("</w:").Append(tag).Append(">");
     }
 
     private void TableXml(StringBuilder sb, DocTable t) {
-        sb.Append("<w:tbl>");
-        sb.Append("<w:tblPr>");
+        sb.Append("<w:tbl><w:tblPr>");
         if (this.RawEnabled() && t.tblPrPreWXml != null && t.tblPrPreWXml.Length > 0) {
             sb.Append(t.tblPrPreWXml);
         }
@@ -912,7 +1027,9 @@ public partial class DocxWriter {
             sb.Append("<w:tblW w:w=\"0\" w:type=\"auto\"/>");
         }
         if (t.jc != null && t.jc != "") {
-            sb.Append("<w:jc w:val=\"" + DocxWriter.EscAttrV(t.jc) + "\"/>");
+            sb.Append("<w:jc w:val=\"");
+            DocxWriter.AppendEscAttr(sb, t.jc);
+            sb.Append("\"/>");
         }
         if (this.RawEnabled() && t.tblPrPostJcXml != null && t.tblPrPostJcXml.Length > 0) {
             sb.Append(t.tblPrPostJcXml);
@@ -921,7 +1038,9 @@ public partial class DocxWriter {
             DocxWriter.WriteBorderSetXml(sb, "tblBorders", t.borders, true);
         }
         if (!t.shading.IsNone()) {
-            sb.Append("<w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"" + DocxWriter.RgbHex(t.shading) + "\"/>");
+            sb.Append("<w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"");
+            DocxWriter.AppendHex6(sb, t.shading);
+            sb.Append("\"/>");
         }
         if (this.RawEnabled() && t.tblPrPostShdXml != null && t.tblPrPostShdXml.Length > 0) {
             sb.Append(t.tblPrPostShdXml);
@@ -930,10 +1049,10 @@ public partial class DocxWriter {
             sb.Append(t.tblCellMarXml);
         } else if (t.cellMarginX > 0 || t.cellMarginY > 0 || t.cellMarginBottom >= 0) {
             sb.Append("<w:tblCellMar>");
-            if (t.cellMarginY > 0) { sb.Append("<w:top w:w=\"" + t.cellMarginY.ToString() + "\" w:type=\"dxa\"/>"); }
-            if (t.cellMarginX > 0) { sb.Append("<w:left w:w=\"" + t.cellMarginX.ToString() + "\" w:type=\"dxa\"/>"); }
-            if (t.BottomTwips() > 0 || t.cellMarginBottom == 0) { sb.Append("<w:bottom w:w=\"" + t.BottomTwips().ToString() + "\" w:type=\"dxa\"/>"); }
-            if (t.cellMarginX > 0) { sb.Append("<w:right w:w=\"" + t.cellMarginX.ToString() + "\" w:type=\"dxa\"/>"); }
+            if (t.cellMarginY > 0) { sb.Append("<w:top w:w=\"").Append(t.cellMarginY).Append("\" w:type=\"dxa\"/>"); }
+            if (t.cellMarginX > 0) { sb.Append("<w:left w:w=\"").Append(t.cellMarginX).Append("\" w:type=\"dxa\"/>"); }
+            if (t.BottomTwips() > 0 || t.cellMarginBottom == 0) { sb.Append("<w:bottom w:w=\"").Append(t.BottomTwips()).Append("\" w:type=\"dxa\"/>"); }
+            if (t.cellMarginX > 0) { sb.Append("<w:right w:w=\"").Append(t.cellMarginX).Append("\" w:type=\"dxa\"/>"); }
             sb.Append("</w:tblCellMar>");
         }
         if (this.RawEnabled() && t.tblPrTailXml != null && t.tblPrTailXml.Length > 0) {
@@ -943,7 +1062,7 @@ public partial class DocxWriter {
         if (t.grid.Count > 0) {
             sb.Append("<w:tblGrid>");
             for (int i = 0; i < t.grid.Count; i = i + 1) {
-                sb.Append("<w:gridCol w:w=\"" + t.grid[i].ToString() + "\"/>");
+                sb.Append("<w:gridCol w:w=\"").Append(t.grid[i]).Append("\"/>");
             }
             sb.Append("</w:tblGrid>");
         }
@@ -955,9 +1074,11 @@ public partial class DocxWriter {
                 if (row.cantSplit) { sb.Append("<w:cantSplit/>"); }
                 if (row.isHeader) { sb.Append("<w:tblHeader/>"); }
                 if (row.height > 0) {
-                    sb.Append("<w:trHeight w:val=\"" + row.height.ToString() + "\"");
+                    sb.Append("<w:trHeight w:val=\"").Append(row.height).Append("\"");
                     if (row.heightRule != null && row.heightRule != "") {
-                        sb.Append(" w:hRule=\"" + DocxWriter.EscAttrV(row.heightRule) + "\"");
+                        sb.Append(" w:hRule=\"");
+                        DocxWriter.AppendEscAttr(sb, row.heightRule);
+                        sb.Append("\"");
                     }
                     sb.Append("/>");
                 }
@@ -980,10 +1101,10 @@ public partial class DocxWriter {
         if (needTcPr) {
             sb.Append("<w:tcPr>");
             if (cell.width != 0) {
-                sb.Append("<w:tcW w:w=\"" + cell.width.ToString() + "\" w:type=\"dxa\"/>");
+                sb.Append("<w:tcW w:w=\"").Append(cell.width).Append("\" w:type=\"dxa\"/>");
             }
             if (cell.span != 1) {
-                sb.Append("<w:gridSpan w:val=\"" + cell.span.ToString() + "\"/>");
+                sb.Append("<w:gridSpan w:val=\"").Append(cell.span).Append("\"/>");
             }
             // ECMA-376 §17.4.84: 合并起点必写 w:val="restart"，延续格写 <w:vMerge/>。
             if (cell.vMerge == DocVMerge.Restart) {
@@ -995,11 +1116,15 @@ public partial class DocxWriter {
                 DocxWriter.WriteBorderSetXml(sb, "tcBorders", cell.borders, false);
             }
             if (hasShd) {
-                sb.Append("<w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"" + DocxWriter.RgbHex(cell.shading) + "\"/>");
+                sb.Append("<w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"");
+                DocxWriter.AppendHex6(sb, cell.shading);
+                sb.Append("\"/>");
             }
             if (cell.marginsXml != "") { sb.Append(cell.marginsXml); }
             if (hasVA) {
-                sb.Append("<w:vAlign w:val=\"" + DocxWriter.EscAttrV(cell.vAlign) + "\"/>");
+                sb.Append("<w:vAlign w:val=\"");
+                DocxWriter.AppendEscAttr(sb, cell.vAlign);
+                sb.Append("\"/>");
             }
             sb.Append("</w:tcPr>");
         }
@@ -1150,9 +1275,9 @@ public partial class DocxWriter {
     }
 
     private string StylesXml(DocStyleTable styles) {
-        StringBuilder sb = new StringBuilder();
+        StringBuilder sb = new StringBuilder(2048);
         sb.Append(DocxWriter.Head());
-        sb.Append("<w:styles xmlns:w=\"" + DocxWriter.Wns() + "\">");
+        sb.Append("<w:styles xmlns:w=\"").Append(DocxWriter.Wns()).Append("\">");
         // docDefaults（恒输出；全默认时空元素——合法且读侧稳定）。
         sb.Append("<w:docDefaults><w:rPrDefault>");
         if (styles.defaultRun.HasAny()) { this.RunFormatXml(sb, styles.defaultRun); }
@@ -1169,15 +1294,20 @@ public partial class DocxWriter {
     }
 
     private void StyleXml(StringBuilder sb, DocStyle s) {
-        sb.Append("<w:style w:type=\"" + DocxWriter.StyleTypeName(s.kind) +
-            "\" w:styleId=\"" + DocxWriter.EscAttrV(s.styleId) + "\"");
+        sb.Append("<w:style w:type=\"").Append(DocxWriter.StyleTypeName(s.kind)).Append("\" w:styleId=\"");
+        DocxWriter.AppendEscAttr(sb, s.styleId);
+        sb.Append("\"");
         if (s.isDefault) { sb.Append(" w:default=\"1\""); }
         sb.Append(">");
         if (s.name.Length > 0) {
-            sb.Append("<w:name w:val=\"" + DocxWriter.EscAttrV(s.name) + "\"/>");
+            sb.Append("<w:name w:val=\"");
+            DocxWriter.AppendEscAttr(sb, s.name);
+            sb.Append("\"/>");
         }
         if (s.basedOn.Length > 0) {
-            sb.Append("<w:basedOn w:val=\"" + DocxWriter.EscAttrV(s.basedOn) + "\"/>");
+            sb.Append("<w:basedOn w:val=\"");
+            DocxWriter.AppendEscAttr(sb, s.basedOn);
+            sb.Append("\"/>");
         }
         if (s.kind == DocStyleKind.Paragraph && s.paraFormat.HasAny()) {
             this.ParaFormatXml(sb, s.paraFormat);
@@ -1197,24 +1327,25 @@ public partial class DocxWriter {
 
     // numbering.xml：按 DocNumberingDef 输出多级（ilvl 0..8）列表定义。
     private string NumberingXml() {
-        StringBuilder sb = new StringBuilder();
+        StringBuilder sb = new StringBuilder(1024);
         sb.Append(DocxWriter.Head());
-        sb.Append("<w:numbering xmlns:w=\"" + DocxWriter.Wns() + "\">");
+        sb.Append("<w:numbering xmlns:w=\"").Append(DocxWriter.Wns()).Append("\">");
         for (int i = 0; i < this.numIdOrder.Count; i = i + 1) {
             int nid = this.numIdOrder[i];
             DocNumberingDef def = this.curDoc != null ? this.curDoc.FindNumbering(nid) : null;
-            sb.Append("<w:abstractNum w:abstractNumId=\"" + i.ToString() + "\">");
-            sb.Append("<w:multiLevelType w:val=\"hybridMultilevel\"/>");
+            sb.Append("<w:abstractNum w:abstractNumId=\"").Append(i).Append("\"><w:multiLevelType w:val=\"hybridMultilevel\"/>");
             if (def != null && def.levels != null && def.levels.Count > 0) {
                 for (int li = 0; li < def.levels.Count; li = li + 1) {
                     DocNumberingLevel lv = def.levels[li];
-                    sb.Append("<w:lvl w:ilvl=\"" + lv.ilvl.ToString() + "\"><w:start w:val=\"" + lv.start.ToString() +
-                        "\"/><w:numFmt w:val=\"" + DocxWriter.EscAttrV(lv.numFmt) +
-                        "\"/><w:lvlText w:val=\"" + DocxWriter.EscAttrV(lv.lvlText) + "\"/><w:lvlJc w:val=\"left\"/>");
+                    sb.Append("<w:lvl w:ilvl=\"").Append(lv.ilvl).Append("\"><w:start w:val=\"").Append(lv.start).Append("\"/><w:numFmt w:val=\"");
+                    DocxWriter.AppendEscAttr(sb, lv.numFmt);
+                    sb.Append("\"/><w:lvlText w:val=\"");
+                    DocxWriter.AppendEscAttr(sb, lv.lvlText);
+                    sb.Append("\"/><w:lvlJc w:val=\"left\"/>");
                     if (lv.indLeft > 0 || lv.hanging > 0) {
                         sb.Append("<w:pPr><w:ind");
-                        if (lv.indLeft > 0) { sb.Append(" w:left=\"" + lv.indLeft.ToString() + "\""); }
-                        if (lv.hanging > 0) { sb.Append(" w:hanging=\"" + lv.hanging.ToString() + "\""); }
+                        if (lv.indLeft > 0) { sb.Append(" w:left=\"").Append(lv.indLeft).Append("\""); }
+                        if (lv.hanging > 0) { sb.Append(" w:hanging=\"").Append(lv.hanging).Append("\""); }
                         sb.Append("/></w:pPr>");
                     }
                     sb.Append("</w:lvl>");
@@ -1222,14 +1353,16 @@ public partial class DocxWriter {
             } else {
                 string fmt = def != null ? def.numFmt : "decimal";
                 string ltxt = def != null ? def.lvlText : "%1.";
-                sb.Append("<w:lvl w:ilvl=\"0\"><w:start w:val=\"1\"/><w:numFmt w:val=\"" + DocxWriter.EscAttrV(fmt) +
-                    "\"/><w:lvlText w:val=\"" + DocxWriter.EscAttrV(ltxt) + "\"/><w:lvlJc w:val=\"left\"/></w:lvl>");
+                sb.Append("<w:lvl w:ilvl=\"0\"><w:start w:val=\"1\"/><w:numFmt w:val=\"");
+                DocxWriter.AppendEscAttr(sb, fmt);
+                sb.Append("\"/><w:lvlText w:val=\"");
+                DocxWriter.AppendEscAttr(sb, ltxt);
+                sb.Append("\"/><w:lvlJc w:val=\"left\"/></w:lvl>");
             }
             sb.Append("</w:abstractNum>");
         }
         for (int i = 0; i < this.numIdOrder.Count; i = i + 1) {
-            sb.Append("<w:num w:numId=\"" + this.numIdOrder[i].ToString() +
-                "\"><w:abstractNumId w:val=\"" + i.ToString() + "\"/></w:num>");
+            sb.Append("<w:num w:numId=\"").Append(this.numIdOrder[i]).Append("\"><w:abstractNumId w:val=\"").Append(i).Append("\"/></w:num>");
         }
         sb.Append("</w:numbering>");
         return sb.ToString();
