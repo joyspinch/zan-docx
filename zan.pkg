@@ -3,7 +3,7 @@ namespace_root = "Zan.Docx"
 version = "1.0.0"
 description = "Headless OOXML WordprocessingML (.docx) + Markdown/RTF reader/writer (body blocks, runs, tables, three-level styles, headers/footers, footnotes, comments, OMML) — zero GUI dependencies"
 author = "Zan Team"
-license = "MIT"
+license = "LicenseRef-Zan-MIT-Custom"
 catalog = "Zan.Docx"
 capabilities = ["File"]
 
