@@ -204,11 +204,10 @@ public partial class DocxReader {
         this.ftrDefaultRid = "";
         this.ftrFirstRid = "";
         this.ftrEvenRid = "";
-        List<XmlNode> kids = body.ElementChildren();
         Dictionary<int, int> commentParaMap = new Dictionary<int, int>();
         Dictionary<int, int> footnoteParaMap = new Dictionary<int, int>();
         Dictionary<int, int> endnoteParaMap = new Dictionary<int, int>();
-        this.ParseBodyNodes(kids, doc, commentParaMap, footnoteParaMap, endnoteParaMap, 0);
+        this.ParseBodyNodes(body.children, doc, commentParaMap, footnoteParaMap, endnoteParaMap, 0);
 
         // 6b) 加载图片资产元数据（fromPkg=true）+ settings + 页眉页脚文本 + 批注/脚注/尾注部件。
         this.LoadSettings(docPath, rels, doc);
@@ -253,8 +252,10 @@ public partial class DocxReader {
             this.Warn("body: 节点嵌套深度超过上限，截断");
             return paraIdx;
         }
-        for (int i = 0; i < kids.Count; i = i + 1) {
+        int kc = kids.Count;
+        for (int i = 0; i < kc; i = i + 1) {
             XmlNode n = kids[i];
+            if (n.kind != 0) { continue; }
             string ln = n.LocalName();
             if (ln == "p") {
                 DocParagraph p = this.ParseParagraph(n);
@@ -281,7 +282,7 @@ public partial class DocxReader {
                 XmlNode chosen = n.Element("Choice");
                 if (chosen == null) { chosen = n.Element("Fallback"); }
                 if (chosen != null) {
-                    paraIdx = this.ParseBodyNodesDepth(chosen.ElementChildren(), doc, commentParaMap, footnoteParaMap, endnoteParaMap, paraIdx, depth + 1);
+                    paraIdx = this.ParseBodyNodesDepth(chosen.children, doc, commentParaMap, footnoteParaMap, endnoteParaMap, paraIdx, depth + 1);
                 }
             } else {
                 // body 级未建模元素（altChunk/customXml/…）：原文保留为不透明块
@@ -496,8 +497,20 @@ public partial class DocxReader {
     // 段落（w:p）。
     public DocParagraph ParseParagraph(XmlNode el) {
         DocParagraph para = new DocParagraph();
-        this.ParseParaChildren(el.ElementChildren(), para);
+        if (el != null) { this.ParseParaChildren(el.children, para); }
         return para;
+    }
+
+    private static bool RunMayStartFldChar(XmlNode rNode) {
+        if (rNode == null) { return false; }
+        List<XmlNode> chs = rNode.children;
+        if (chs == null) { return false; }
+        int cnt = chs.Count;
+        for (int i = 0; i < cnt; i = i + 1) {
+            XmlNode c = chs[i];
+            if (c.kind == 0 && c.LocalName() == "fldChar") { return true; }
+        }
+        return false;
     }
 
     private static string FieldTokenOfInstr(string instr) {
@@ -579,7 +592,7 @@ public partial class DocxReader {
         styleRunNode = null;
         if (kids == null || startIdx < 0 || startIdx >= kids.Count) { return false; }
         XmlNode first = kids[startIdx];
-        if (first.LocalName() != "r") { return false; }
+        if (first.kind != 0 || first.LocalName() != "r" || !DocxReader.RunMayStartFldChar(first)) { return false; }
         string ft = "";
         string firstInstr = "";
         bool firstExtra = false;
@@ -593,6 +606,7 @@ public partial class DocxReader {
         string instrAcc = firstInstr;
         for (int j = startIdx + 1; j < kids.Count; j = j + 1) {
             XmlNode cur = kids[j];
+            if (cur.kind != 0) { continue; }
             if (cur.LocalName() != "r") { return false; }
             string ct = "";
             string ci = "";
@@ -638,8 +652,10 @@ public partial class DocxReader {
             this.Warn("p: 节点嵌套深度超过上限，截断");
             return;
         }
-        for (int i = 0; i < kids.Count; i = i + 1) {
+        int kc = kids.Count;
+        for (int i = 0; i < kc; i = i + 1) {
             XmlNode n = kids[i];
+            if (n.kind != 0) { continue; }
             string ln = n.LocalName();
             if (ln == "pPr") {
                 DocxParaFormatReader.Read(n, para.paraFormat, this);
@@ -647,7 +663,7 @@ public partial class DocxReader {
                 string dynTok = "";
                 int endIdx = i;
                 XmlNode styleNode = null;
-                if (this.TryConsumeDynamicField(kids, i, out dynTok, out endIdx, out styleNode)) {
+                if (DocxReader.RunMayStartFldChar(n) && this.TryConsumeDynamicField(kids, i, out dynTok, out endIdx, out styleNode)) {
                     DocRun fr = new DocRun();
                     XmlNode rPr = styleNode != null ? styleNode.Element("rPr") : null;
                     if (rPr != null) { DocxRunFormatReader.Read(rPr, fr.runFormat, this); }
@@ -688,7 +704,7 @@ public partial class DocxReader {
                     }
                 }
                 int startIdx = para.runs.Count;
-                this.ParseParaChildrenDepth(n.ElementChildren(), para, depth + 1);
+                this.ParseParaChildrenDepth(n.children, para, depth + 1);
                 for (int k = startIdx; k < para.runs.Count; k = k + 1) {
                     if (url.Length > 0 && para.runs[k].hyperlinkUrl.Length == 0) {
                         para.runs[k].hyperlinkUrl = url;
@@ -703,7 +719,7 @@ public partial class DocxReader {
                 string author = n.AttrOr("author", "");
                 string date = n.AttrOr("date", "");
                 int startIdx = para.runs.Count;
-                this.ParseParaChildrenDepth(n.ElementChildren(), para, depth + 1);
+                this.ParseParaChildrenDepth(n.children, para, depth + 1);
                 for (int k = startIdx; k < para.runs.Count; k = k + 1) {
                     if (para.runs[k].revType.Length == 0) {
                         para.runs[k].revType = ln;
@@ -839,8 +855,38 @@ public partial class DocxReader {
 
     // run（w:r）。一个物理 run 含换行且已有内容时拆成两个模型 run。
     public void ParseRun(XmlNode el, DocParagraph para) {
+        if (el == null) { return; }
+        List<XmlNode> chs = el.children;
+        if (chs == null || chs.Count == 0) { return; }
+        XmlNode rPrNode = null;
+        XmlNode singleT = null;
+        bool simple = true;
+        int cn = chs.Count;
+        for (int i = 0; i < cn; i = i + 1) {
+            XmlNode c = chs[i];
+            if (c.kind != 0) { continue; }
+            string cln = c.LocalName();
+            if (cln == "rPr" && rPrNode == null && singleT == null) {
+                rPrNode = c;
+            } else if ((cln == "t" || cln == "delText") && singleT == null) {
+                singleT = c;
+            } else {
+                simple = false;
+                break;
+            }
+        }
+        if (simple) {
+            DocRun fast = new DocRun();
+            if (rPrNode != null) { DocxRunFormatReader.Read(rPrNode, fast.runFormat, this); }
+            if (singleT != null) {
+                fast.text = singleT.InnerText();
+                fast.preserveLiteralTokens = true;
+            }
+            if (!fast.IsEmpty()) { para.runs.Add(fast); }
+            return;
+        }
         DocRun cur = new DocRun();
-        cur = this.ParseRunNodes(el.ElementChildren(), cur, para, 0);
+        cur = this.ParseRunNodes(chs, cur, para, 0);
         if (!cur.IsEmpty()) { para.runs.Add(cur); }
     }
 
@@ -852,6 +898,7 @@ public partial class DocxReader {
         if (cur.rawXml.Length > 0) { rawSb.Append(cur.rawXml); }
         for (int i = 0; i < kids.Count; i = i + 1) {
             XmlNode n = kids[i];
+            if (n.kind != 0) { continue; }
             string ln = n.LocalName();
             if (ln == "rPr") {
                 DocxRunFormatReader.Read(n, cur.runFormat, this);

@@ -125,30 +125,37 @@ public partial class DocxReader {
         Dictionary<int, int> commentParaMap, Dictionary<int, int> footnoteParaMap,
         Dictionary<int, int> endnoteParaMap, int depth) {
         if (tblNode == null || depth > DocxReader.MaxXmlDepth) { return; }
-        List<XmlNode> rows = tblNode.ElementChildren();
+        List<XmlNode> rows = tblNode.children;
+        if (rows == null) { return; }
         int rowModelIdx = 0;
-        for (int ri = 0; ri < rows.Count; ri = ri + 1) {
+        int rc = rows.Count;
+        for (int ri = 0; ri < rc; ri = ri + 1) {
             XmlNode rn = rows[ri];
+            if (rn.kind != 0) { continue; }
             string rln = rn.LocalName();
             if (rln == "tr") {
                 DocTableRow mRow = (tbl != null && tbl.rows != null && rowModelIdx < tbl.rows.Count) ? tbl.rows[rowModelIdx] : null;
                 rowModelIdx = rowModelIdx + 1;
-                List<XmlNode> cells = rn.ElementChildren();
+                List<XmlNode> cells = rn.children;
+                if (cells == null) { continue; }
                 int cellModelIdx = 0;
-                for (int ci = 0; ci < cells.Count; ci = ci + 1) {
+                int cc = cells.Count;
+                for (int ci = 0; ci < cc; ci = ci + 1) {
                     XmlNode cn = cells[ci];
-                    if (cn.LocalName() == "tc") {
+                    if (cn.kind != 0) { continue; }
+                    string cln = cn.LocalName();
+                    if (cln == "tc") {
                         DocTableCell mCell = (mRow != null && mRow.cells != null && cellModelIdx < mRow.cells.Count) ? mRow.cells[cellModelIdx] : null;
                         cellModelIdx = cellModelIdx + 1;
                         int blockCursor = 0;
-                        this.CollectCellNodesCommentAndRev(cn.ElementChildren(), mCell, ref blockCursor, doc, commentParaMap, footnoteParaMap, endnoteParaMap, depth + 1);
-                    } else if (cn.LocalName() == "sdt") {
+                        this.CollectCellNodesCommentAndRev(cn.children, mCell, ref blockCursor, doc, commentParaMap, footnoteParaMap, endnoteParaMap, depth + 1);
+                    } else if (cln == "sdt") {
                         XmlNode sc = cn.Element("sdtContent");
                         if (sc != null) {
                             DocTableCell mCell = (mRow != null && mRow.cells != null && cellModelIdx < mRow.cells.Count) ? mRow.cells[cellModelIdx] : null;
                             cellModelIdx = cellModelIdx + 1;
                             int blockCursor = 0;
-                            this.CollectCellNodesCommentAndRev(sc.ElementChildren(), mCell, ref blockCursor, doc, commentParaMap, footnoteParaMap, endnoteParaMap, depth + 1);
+                            this.CollectCellNodesCommentAndRev(sc.children, mCell, ref blockCursor, doc, commentParaMap, footnoteParaMap, endnoteParaMap, depth + 1);
                         }
                     }
                 }
@@ -165,8 +172,10 @@ public partial class DocxReader {
         Dictionary<int, int> commentParaMap, Dictionary<int, int> footnoteParaMap,
         Dictionary<int, int> endnoteParaMap, int depth) {
         if (kids == null || depth > DocxReader.MaxXmlDepth) { return; }
-        for (int i = 0; i < kids.Count; i = i + 1) {
+        int kc = kids.Count;
+        for (int i = 0; i < kc; i = i + 1) {
             XmlNode n = kids[i];
+            if (n.kind != 0) { continue; }
             string ln = n.LocalName();
             if (ln == "p") {
                 DocParagraph cellPara = null;
@@ -180,7 +189,7 @@ public partial class DocxReader {
                         }
                     }
                 }
-                this.CollectParaNodeCommentAndRev(n.ElementChildren(), -1, doc, cellPara, commentParaMap, footnoteParaMap, endnoteParaMap, 0);
+                this.CollectParaNodeCommentAndRev(n.children, -1, doc, cellPara, commentParaMap, footnoteParaMap, endnoteParaMap, 0);
             } else if (ln == "tbl") {
                 DocTable nestedTbl = null;
                 if (mCell != null && mCell.blocks != null) {
@@ -196,17 +205,17 @@ public partial class DocxReader {
                 this.CollectTableCommentAndRev(n, nestedTbl, doc, commentParaMap, footnoteParaMap, endnoteParaMap, depth + 1);
             } else if (ln == "tc") {
                 int subCursor = 0;
-                this.CollectCellNodesCommentAndRev(n.ElementChildren(), null, ref subCursor, doc, commentParaMap, footnoteParaMap, endnoteParaMap, depth + 1);
+                this.CollectCellNodesCommentAndRev(n.children, null, ref subCursor, doc, commentParaMap, footnoteParaMap, endnoteParaMap, depth + 1);
             } else if (ln == "sdt") {
                 XmlNode sc = n.Element("sdtContent");
                 if (sc != null) {
-                    this.CollectCellNodesCommentAndRev(sc.ElementChildren(), mCell, ref blockCursor, doc, commentParaMap, footnoteParaMap, endnoteParaMap, depth + 1);
+                    this.CollectCellNodesCommentAndRev(sc.children, mCell, ref blockCursor, doc, commentParaMap, footnoteParaMap, endnoteParaMap, depth + 1);
                 }
             } else if (ln == "AlternateContent") {
                 XmlNode chosen = n.Element("Choice");
                 if (chosen == null) { chosen = n.Element("Fallback"); }
                 if (chosen != null) {
-                    this.CollectCellNodesCommentAndRev(chosen.ElementChildren(), mCell, ref blockCursor, doc, commentParaMap, footnoteParaMap, endnoteParaMap, depth + 1);
+                    this.CollectCellNodesCommentAndRev(chosen.children, mCell, ref blockCursor, doc, commentParaMap, footnoteParaMap, endnoteParaMap, depth + 1);
                 }
             }
         }
@@ -216,15 +225,17 @@ public partial class DocxReader {
         Dictionary<int, int> commentParaMap, Dictionary<int, int> footnoteParaMap,
         Dictionary<int, int> endnoteParaMap) {
         if (pNode == null) { return; }
-        this.CollectParaNodeCommentAndRev(pNode.ElementChildren(), paraIdx, doc, para, commentParaMap, footnoteParaMap, endnoteParaMap, 0);
+        this.CollectParaNodeCommentAndRev(pNode.children, paraIdx, doc, para, commentParaMap, footnoteParaMap, endnoteParaMap, 0);
     }
 
     private void CollectParaNodeCommentAndRev(List<XmlNode> kids, int paraIdx, DocDocument doc, DocParagraph para,
         Dictionary<int, int> commentParaMap, Dictionary<int, int> footnoteParaMap,
         Dictionary<int, int> endnoteParaMap, int depth) {
         if (kids == null || depth > DocxReader.MaxXmlDepth) { return; }
-        for (int i = 0; i < kids.Count; i = i + 1) {
+        int kc = kids.Count;
+        for (int i = 0; i < kc; i = i + 1) {
             XmlNode n = kids[i];
+            if (n.kind != 0) { continue; }
             string ln = n.LocalName();
             if (ln == "commentRangeStart") {
                 int cid = 0;
@@ -232,25 +243,28 @@ public partial class DocxReader {
                     commentParaMap[cid] = paraIdx;
                 }
             } else if (ln == "r") {
-                XmlNode cr = n.Element("commentReference");
-                if (cr != null) {
-                    int cid = 0;
-                    if (DocxXml.TryParseInt(cr.AttrOr("id", ""), out cid) && !commentParaMap.ContainsKey(cid)) {
-                        commentParaMap[cid] = paraIdx;
-                    }
-                }
-                XmlNode fnr = n.Element("footnoteReference");
-                if (fnr != null) {
-                    int fid = 0;
-                    if (DocxXml.TryParseInt(fnr.AttrOr("id", ""), out fid) && !footnoteParaMap.ContainsKey(fid)) {
-                        footnoteParaMap[fid] = paraIdx;
-                    }
-                }
-                XmlNode enr = n.Element("endnoteReference");
-                if (enr != null) {
-                    int eid = 0;
-                    if (DocxXml.TryParseInt(enr.AttrOr("id", ""), out eid) && !endnoteParaMap.ContainsKey(eid)) {
-                        endnoteParaMap[eid] = paraIdx;
+                List<XmlNode> rKids = n.children;
+                int rkc = rKids != null ? rKids.Count : 0;
+                for (int ri2 = 0; ri2 < rkc; ri2 = ri2 + 1) {
+                    XmlNode rc = rKids[ri2];
+                    if (rc.kind != 0) { continue; }
+                    string rln = rc.LocalName();
+                    if (rln.Length < 16) { continue; }
+                    if (rln == "commentReference") {
+                        int cid = 0;
+                        if (DocxXml.TryParseInt(rc.AttrOr("id", ""), out cid) && !commentParaMap.ContainsKey(cid)) {
+                            commentParaMap[cid] = paraIdx;
+                        }
+                    } else if (rln == "footnoteReference") {
+                        int fid = 0;
+                        if (DocxXml.TryParseInt(rc.AttrOr("id", ""), out fid) && !footnoteParaMap.ContainsKey(fid)) {
+                            footnoteParaMap[fid] = paraIdx;
+                        }
+                    } else if (rln == "endnoteReference") {
+                        int eid = 0;
+                        if (DocxXml.TryParseInt(rc.AttrOr("id", ""), out eid) && !endnoteParaMap.ContainsKey(eid)) {
+                            endnoteParaMap[eid] = paraIdx;
+                        }
                     }
                 }
             } else if (ln == "ins" || ln == "del") {
@@ -272,19 +286,19 @@ public partial class DocxReader {
                     doc.revisions.Add(new DocRevision(revId, ln, author, date, paraIdx, txt));
                 }
                 // 修订容器内部可能嵌套批注/脚注/尾注引用或嵌套修订，继续向下递归归属当前段落。
-                this.CollectParaNodeCommentAndRev(n.ElementChildren(), paraIdx, doc, para, commentParaMap, footnoteParaMap, endnoteParaMap, depth + 1);
+                this.CollectParaNodeCommentAndRev(n.children, paraIdx, doc, para, commentParaMap, footnoteParaMap, endnoteParaMap, depth + 1);
             } else if (ln == "hyperlink") {
-                this.CollectParaNodeCommentAndRev(n.ElementChildren(), paraIdx, doc, para, commentParaMap, footnoteParaMap, endnoteParaMap, depth + 1);
+                this.CollectParaNodeCommentAndRev(n.children, paraIdx, doc, para, commentParaMap, footnoteParaMap, endnoteParaMap, depth + 1);
             } else if (ln == "sdt") {
                 XmlNode sdtContent = n.Element("sdtContent");
                 if (sdtContent != null) {
-                    this.CollectParaNodeCommentAndRev(sdtContent.ElementChildren(), paraIdx, doc, para, commentParaMap, footnoteParaMap, endnoteParaMap, depth + 1);
+                    this.CollectParaNodeCommentAndRev(sdtContent.children, paraIdx, doc, para, commentParaMap, footnoteParaMap, endnoteParaMap, depth + 1);
                 }
             } else if (ln == "AlternateContent") {
                 XmlNode chosen = n.Element("Choice");
                 if (chosen == null) { chosen = n.Element("Fallback"); }
                 if (chosen != null) {
-                    this.CollectParaNodeCommentAndRev(chosen.ElementChildren(), paraIdx, doc, para, commentParaMap, footnoteParaMap, endnoteParaMap, depth + 1);
+                    this.CollectParaNodeCommentAndRev(chosen.children, paraIdx, doc, para, commentParaMap, footnoteParaMap, endnoteParaMap, depth + 1);
                 }
             }
         }
@@ -635,9 +649,11 @@ public partial class DocxReader {
             this.Warn("tbl: 嵌套超过 8 层，按空表处理");
             return t;
         }
-        List<XmlNode> kids = el.ElementChildren();
-        for (int i = 0; i < kids.Count; i = i + 1) {
+        List<XmlNode> kids = el != null ? el.children : null;
+        int kc = kids != null ? kids.Count : 0;
+        for (int i = 0; i < kc; i = i + 1) {
             XmlNode n = kids[i];
+            if (n.kind != 0) { continue; }
             string ln = n.LocalName();
             if (ln == "tblGrid") {
                 List<XmlNode> cols = n.Elements("gridCol");
@@ -687,9 +703,11 @@ public partial class DocxReader {
 
     internal static void ParseBorderSet(XmlNode el, DocBorderSet bs) {
         if (el == null || bs == null) { return; }
-        List<XmlNode> kids = el.ElementChildren();
-        for (int i = 0; i < kids.Count; i = i + 1) {
+        List<XmlNode> kids = el.children;
+        int kc = kids != null ? kids.Count : 0;
+        for (int i = 0; i < kc; i = i + 1) {
             XmlNode n = kids[i];
+            if (n.kind != 0) { continue; }
             string ln = n.LocalName();
             if (ln == "top") { DocxReader.ParseBorderEdge(n, bs.top); }
             else if (ln == "bottom") { DocxReader.ParseBorderEdge(n, bs.bottom); }
@@ -701,9 +719,11 @@ public partial class DocxReader {
     }
 
     private void ParseTblPr(XmlNode el, DocTable t) {
-        List<XmlNode> kids = el.ElementChildren();
-        for (int i = 0; i < kids.Count; i = i + 1) {
+        List<XmlNode> kids = el != null ? el.children : null;
+        int kc = kids != null ? kids.Count : 0;
+        for (int i = 0; i < kc; i = i + 1) {
             XmlNode n = kids[i];
+            if (n.kind != 0) { continue; }
             string ln = n.LocalName();
             if (ln == "tblBorders") {
                 DocxReader.ParseBorderSet(n, t.borders);
