@@ -307,11 +307,9 @@ public partial class DocxReader {
     }
 
     private void LoadImageAssets(string docPath, Dictionary<string, DocxRel> rels, DocDocument doc) {
-        List<string> keys = rels.Keys;
-        for (int i = 0; i < keys.Count; i = i + 1) {
-            string rid = keys[i];
+        foreach (string rid in rels) {
             DocxRel rel = null;
-            if (!rels.TryGetValue(rid, out rel) || rel.type != "image" || rel.IsExternal()) { continue; }
+            if (!rels.TryGetValue(rid, out rel) || rel == null || rel.type != "image" || rel.IsExternal()) { continue; }
             string target = OoxmlPackage.ResolveTarget(docPath, rel.target);
             if (target.Length == 0) { continue; }
             ZipEntry e = this.FindEntry(target);
@@ -1074,10 +1072,9 @@ public partial class DocxReader {
     }
 
     private static DocxRel FindRelByType(Dictionary<string, DocxRel> rels, string typeTail) {
-        List<string> keys = rels.Keys;
-        for (int i = 0; i < keys.Count; i = i + 1) {
+        foreach (string k in rels) {
             DocxRel rel = null;
-            if (rels.TryGetValue(keys[i], out rel) && rel != null && rel.type == typeTail && !rel.IsExternal()) { return rel; }
+            if (rels.TryGetValue(k, out rel) && rel != null && rel.type == typeTail && !rel.IsExternal()) { return rel; }
         }
         return null;
     }

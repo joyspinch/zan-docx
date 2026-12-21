@@ -177,7 +177,7 @@ public class DocNumberingDef {
                 i = i + 2;
                 continue;
             }
-            sb.Append(tmpl.Substring(i, 1));
+            sb.Append(new StringView((nint)tmpl + (nint)i, 1));
             i = i + 1;
         }
         return sb.ToString();

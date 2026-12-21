@@ -143,7 +143,7 @@ public static class RtfCodec {
                 int c = rtf[i] & 255;
                 // Control symbols
                 if (c == 92 || c == 123 || c == 125) { // \\ \{ \}
-                    if (!st.skipDest) { curBuf.Append(rtf.Substring(i, 1)); }
+                    if (!st.skipDest) { curBuf.Append(new StringView((nint)rtf + (nint)i, 1)); }
                     i = i + 1;
                     continue;
                 }

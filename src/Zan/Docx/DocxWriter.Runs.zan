@@ -866,17 +866,12 @@ public partial class DocxWriter {
 
     // Argb → "RRGGBB"（大写；docx 不承载 alpha）。
     private static string RgbHex(Argb c) {
-        string digits = "0123456789ABCDEF";
-        return digits.Substring((c.R() >> 4) & 15, 1) + digits.Substring(c.R() & 15, 1) +
-            digits.Substring((c.G() >> 4) & 15, 1) + digits.Substring(c.G() & 15, 1) +
-            digits.Substring((c.B() >> 4) & 15, 1) + digits.Substring(c.B() & 15, 1);
+        return c.ToRgbHex6();
     }
 
-    // 属性值转义（& < > "）——包一层便于统一，同时剔除 XML 1.0 非法控制字符。
+    // 属性值转义（& < > "）并剔除 XML 1.0 非法控制字符。
     private static string EscAttrV(string s) {
-        StringBuilder sb = new StringBuilder();
-        XmlDocument.EscapeAttr(sb, DocxXml.CleanText(s == null ? "" : s));
-        return sb.ToString();
+        return OoxmlPackage.EscXmlAttr(s);
     }
 
     // ---- 表格 ----

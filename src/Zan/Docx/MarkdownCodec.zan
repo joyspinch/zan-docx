@@ -396,7 +396,7 @@ public static class MarkdownCodec {
                 cur = new StringBuilder();
                 i = i + 1;
             } else {
-                cur.Append(s.Substring(i, 1));
+                cur.Append(new StringView((nint)s + (nint)i, 1));
                 i = i + 1;
             }
         }
@@ -450,7 +450,7 @@ public static class MarkdownCodec {
             int b = text[i] & 255;
             // Backslash escape
             if (b == 92 && i + 1 < n) {
-                buf.Append(text.Substring(i + 1, 1));
+                buf.Append(new StringView((nint)text + (nint)(i + 1), 1));
                 i = i + 2;
                 continue;
             }

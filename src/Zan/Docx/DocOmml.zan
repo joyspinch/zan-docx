@@ -576,12 +576,7 @@ public class DocOmml {
     }
 
     static string EscXml(string s) {
-        if (s == null || s == "") { return ""; }
-        string r = s.Replace("&", "&amp;");
-        r = r.Replace("<", "&lt;");
-        r = r.Replace(">", "&gt;");
-        r = r.Replace("\"", "&quot;");
-        return r;
+        return Zan.Office.Core.OoxmlPackage.EscXmlAttr(s);
     }
 
     static string LookupLatexSymbol(string cmd) {
