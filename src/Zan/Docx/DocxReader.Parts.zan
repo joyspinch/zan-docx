@@ -1137,7 +1137,7 @@ public partial class DocxReader {
     }
 }
 
-public class DocxRel {
+internal class DocxRel {
     public string type;       // 类型末段（officeDocument/2006/relationships/styles → styles）
     public string target;     // 包内相对/绝对路径或外部链接
     public string targetMode; // TargetMode（"External" 或 ""）

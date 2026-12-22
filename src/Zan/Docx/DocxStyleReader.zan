@@ -9,7 +9,7 @@ namespace Zan.Docx;
 //   （type=table/numbering 只记 name/basedOn 骨架——不参与合并链）。
 // 前缀容错与 DocxReader 同口径：一律裸名查询（命中任意前缀的 w: 节点）。
 // 重复 styleId/缺 name 不致命：warning + 按"先到先得/空名"继续。
-public class DocxStyleReader {
+internal class DocxStyleReader {
     // 读侧宿主（复用 warnings 通道与去重）。
     private DocxReader host;
 
@@ -171,7 +171,7 @@ public static class DocxRunFormatReader {
 }
 
 // w:pPr → DocParaFormat 的静态读取器（styles.xml 与 document.xml 共用）。
-public static class DocxParaFormatReader {
+internal static class DocxParaFormatReader {
     public static void Read(XmlNode el, DocParaFormat f, DocxReader host) {
         if (el == null) { return; }
         DocxReader reader = host;
