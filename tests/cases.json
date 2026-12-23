@@ -3,5 +3,10 @@
     "arc": true,
     "out": "tests/conformance/docx_pdf_spacing.out",
     "src": "tests/conformance/docx_pdf_spacing.zan"
+  },
+  "docx_roundtrip_golden": {
+    "arc": true,
+    "out": "tests/conformance/docx_roundtrip_golden.out",
+    "src": "tests/conformance/docx_roundtrip_golden.zan"
   }
 }

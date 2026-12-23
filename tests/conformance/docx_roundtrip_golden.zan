@@ -1,0 +1,149 @@
+using System;
+using System.Collections.Generic;
+using Zan.Docx;
+using Zan.Office.Core;
+
+namespace DocxRoundtripGoldenTest;
+
+public class Program {
+    private static int failures = 0;
+
+    private static void Check(bool cond, string label) {
+        if (!cond) {
+            failures = failures + 1;
+            Console.WriteLine("FAIL: " + label);
+        }
+    }
+
+    private static void TestOoxmlAndEncryptedRoundtrip() {
+        DocDocument doc = new DocDocument();
+        doc.page.pageW = 16838;
+        doc.page.pageH = 11906;
+        doc.page.orient = "landscape";
+        doc.page.marginTop = 1080;
+        doc.page.marginBottom = 1080;
+        doc.page.colNum = 2;
+        doc.page.differentFirstPage = true;
+        doc.headerFirstText = "首页机密页眉";
+        doc.headerText = "常规页眉 v1";
+        doc.footerText = "第 1 版页脚";
+        doc.headerFooterModified = true;
+        doc.EnsureNumbering(1, "decimal", "%1.");
+
+        DocParagraph pTitle = new DocParagraph();
+        pTitle.paraFormat.before = 120;
+        pTitle.paraFormat.after = 240;
+        DocRunFormat titleFmt = new DocRunFormat();
+        titleFmt.bold = DocTriState.On;
+        titleFmt.szHalf = 36;
+        titleFmt.color = Argb.FromRgb(20, 60, 120);
+        titleFmt.eastAsia = "宋体";
+        pTitle.AddRunWith("年度架构评估报告", titleFmt);
+        DocRunFormat subFmt = new DocRunFormat();
+        subFmt.italic = DocTriState.On;
+        subFmt.underline = "single";
+        subFmt.szHalf = 22;
+        pTitle.AddRunWith(" - Executive Summary", subFmt);
+        doc.AddParagraph(pTitle);
+
+        DocTable tbl = doc.AddTable(3200, 4800);
+        DocTableRow r0 = tbl.AddRow();
+        r0.height = 600;
+        r0.heightRule = "exact";
+        DocTableCell c00 = r0.AddCell();
+        ((DocParagraph)c00.blocks[0]).AddRun("模块");
+        DocTableCell c01 = r0.AddCell();
+        ((DocParagraph)c01.blocks[0]).AddRun("状态");
+
+        DocTableRow r1 = tbl.AddRow();
+        DocTableCell c10 = r1.AddCell();
+        ((DocParagraph)c10.blocks[0]).AddRun("编译器与运行时");
+        DocTableCell c11 = r1.AddCell();
+        ((DocParagraph)c11.blocks[0]).AddRun("100% 零泄漏");
+
+        DocxWriter writer = new DocxWriter();
+        byte[] docxBytes = writer.Save(doc);
+        if (docxBytes == null) { Check(false, "docxBytes null"); return; }
+        Check(docxBytes.Length > 512, "docx save bytes");
+
+        DocxReader reader = new DocxReader();
+        DocDocument loaded = reader.Load(docxBytes);
+        if (loaded == null) { Check(false, "loaded null"); return; }
+        Check(loaded.BlockCount() == 2, "docx reload block count");
+        Check(loaded.page.orient == "landscape" && loaded.page.pageW == 16838 && loaded.page.colNum == 2, "page setup preserved");
+        Check(loaded.EffectiveHeaderForPage(1) == "首页机密页眉" && loaded.EffectiveHeaderForPage(2) == "常规页眉 v1", "headers preserved");
+        Check(loaded.EffectiveFooterForPage(2) == "第 1 版页脚", "footer preserved");
+
+        DocBlock b0 = loaded.BlockAt(0);
+        if (b0 != null && b0 is DocParagraph) {
+            DocParagraph lp0 = (DocParagraph)b0;
+            Check(lp0.runs.Count == 2 && lp0.runs[0].text == "年度架构评估报告", "title run text");
+            Check(lp0.runs[0].runFormat.bold == DocTriState.On && lp0.runs[0].runFormat.szHalf == 36, "title run format");
+            Check(lp0.runs[1].runFormat.italic == DocTriState.On && lp0.runs[1].runFormat.underline == "single", "subtitle run format");
+        } else {
+            Check(false, "block 0 paragraph");
+        }
+
+        DocBlock b1 = loaded.BlockAt(1);
+        if (b1 != null && b1 is DocTable) {
+            DocTable ltbl = (DocTable)b1;
+            Check(ltbl.rows.Count == 2 && ltbl.grid.Count == 2 && ltbl.grid[1] == 4800, "table structure");
+            DocParagraph cellP = (DocParagraph)ltbl.rows[1].cells[1].blocks[0];
+            Check(cellP.runs.Count >= 1 && cellP.runs[0].text == "100% 零泄漏", "table cell text");
+        } else {
+            Check(false, "block 1 table");
+        }
+
+        loaded.AddText("新增结论段落：全量门禁通过。");
+        loaded.headerText = "常规页眉 v2";
+        loaded.headerFooterModified = true;
+        byte[] encBytes = writer.SaveEncrypted(loaded, "DocxVault#2026");
+        if (encBytes == null) { Check(false, "encBytes null"); return; }
+        Check(OoxmlAgileCrypto.IsEncryptedPackage(encBytes), "docx encrypted package");
+        Check(reader.LoadWithPassword(encBytes, "BadPass") == null, "docx wrong password rejected");
+
+        DocDocument decDoc = reader.LoadWithPassword(encBytes, "DocxVault#2026");
+        if (decDoc == null) { Check(false, "decDoc null"); return; }
+        Check(decDoc.BlockCount() == 3, "decrypted block count 3");
+        Check(decDoc.EffectiveHeaderForPage(2) == "常规页眉 v2", "decrypted updated header");
+        DocBlock b2 = decDoc.BlockAt(2);
+        if (b2 != null && b2 is DocParagraph) {
+            DocParagraph lp2 = (DocParagraph)b2;
+            Check(lp2.runs.Count == 1 && lp2.runs[0].text == "新增结论段落：全量门禁通过。", "decrypted appended paragraph");
+        } else {
+            Check(false, "block 2 paragraph");
+        }
+        Console.WriteLine("docx_ooxml_crypto=ok");
+    }
+
+    private static void TestMarkdownAndRtfRoundtrip() {
+        string mdSrc = "# 核心指标\n\n本轮完成 **零泄漏** 与 *高性能* 收敛。\n\n| 层级 | 结果 |\n| --- | --- |\n| Runtime | OK |\n| Stdlib | OK |\n";
+        DocDocument fromMd = MarkdownCodec.Parse(mdSrc);
+        if (fromMd == null) { Check(false, "fromMd null"); return; }
+        Check(fromMd.BlockCount() >= 3, "md parse blocks");
+
+        byte[] midBytes = fromMd.ToBytes();
+        string err = "";
+        DocDocument reloadMd = DocDocument.LoadBytes(midBytes, out err);
+        if (reloadMd == null) { Check(false, "reloadMd null"); return; }
+        Check(err == "", "md->docx->load");
+        string mdOut = MarkdownCodec.Serialize(reloadMd);
+        Check(mdOut.Contains("核心指标") && mdOut.Contains("零泄漏") && mdOut.Contains("Runtime"), "md roundtrip text");
+
+        string rtfText = RtfCodec.Serialize(reloadMd);
+        if (rtfText == null) { Check(false, "rtfText null"); return; }
+        Check(rtfText.StartsWith("{\\rtf1"), "rtf serialize header");
+        DocDocument fromRtf = RtfCodec.Parse(rtfText);
+        if (fromRtf == null) { Check(false, "fromRtf null"); return; }
+        Check(fromRtf.BlockCount() >= 2, "rtf parse blocks");
+        string rtfMd = MarkdownCodec.Serialize(fromRtf);
+        Check(rtfMd.Contains("核心指标") && rtfMd.Contains("零泄漏"), "rtf CJK roundtrip");
+        Console.WriteLine("docx_md_rtf=ok");
+    }
+
+    public static void Main() {
+        TestOoxmlAndEncryptedRoundtrip();
+        TestMarkdownAndRtfRoundtrip();
+        Console.WriteLine("failures=" + Convert.ToString(failures));
+    }
+}
