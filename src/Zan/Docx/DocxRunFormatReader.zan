@@ -1,0 +1,73 @@
+using System;
+using System.Collections.Generic;
+using Zan.Xml;
+
+namespace Zan.Docx;
+
+// w:rPr → DocRunFormat 的静态读取器（styles.xml 与 document.xml 共用）。
+public static class DocxRunFormatReader {
+    public static void Read(XmlNode el, DocRunFormat f, DocxReader host) {
+        if (el == null) { return; }
+        DocxReader reader = host;
+        List<XmlNode> kids = el.children;
+        if (kids == null) { return; }
+        int kc = kids.Count;
+        for (int i = 0; i < kc; i = i + 1) {
+            XmlNode n = kids[i];
+            if (n.kind != 0) { continue; }
+            string ln = n.LocalName();
+            if (ln == "rStyle") {
+                f.rStyle = n.AttrOr("val", "");
+            } else if (ln == "b") {
+                f.bold = DocxXml.TriOf(n.AttrOr("val", ""));
+            } else if (ln == "i") {
+                f.italic = DocxXml.TriOf(n.AttrOr("val", ""));
+            } else if (ln == "strike") {
+                f.strike = DocxXml.TriOf(n.AttrOr("val", ""));
+            } else if (ln == "dstrike") {
+                if (DocxXml.TriOf(n.AttrOr("val", "")) == DocTriState.On) { f.strike = DocTriState.On; }
+                if (reader != null) { reader.Warn("rPr: dstrike 按 strike 记（不区分双删）"); }
+            } else if (ln == "u") {
+                f.underline = n.AttrOr("val", "single");
+            } else if (ln == "sz") {
+                int v = 0;
+                if (DocxXml.TryParseInt(n.AttrOr("val", ""), out v) && v > 0) {
+                    f.szHalf = v;
+                } else if (reader != null) {
+                    reader.Warn("rPr: sz val 非法 '" + n.AttrOr("val", "?") + "'，忽略");
+                }
+            } else if (ln == "color") {
+                string val = n.AttrOr("val", "");
+                if (val != "auto") {
+                    Zan.Office.Core.Argb c = Zan.Office.Core.Argb.None();
+                    if (Zan.Office.Core.Argb.TryParse(val, out c)) {
+                        f.color = c;
+                    } else if (reader != null) {
+                        reader.Warn("rPr: color val 非法 '" + val + "'，忽略");
+                    }
+                }
+            } else if (ln == "rFonts") {
+                string ascii = n.AttrOr("ascii", "");
+                if (ascii.Length == 0) { ascii = n.AttrOr("hAnsi", ""); }
+                if (ascii.Length > 0) { f.fontName = ascii; }
+                string ea = n.AttrOr("eastAsia", "");
+                if (ea.Length > 0) { f.eastAsia = ea; }
+            } else if (ln == "highlight") {
+                f.highlight = n.AttrOr("val", "");
+            } else if (ln == "vertAlign") {
+                f.vertAlign = n.AttrOr("val", "");
+            } else if (ln == "shd") {
+                f.shading = DocxReader.ParseShdFill(n);
+            } else if (ln == "spacing") {
+                int spv = 0;
+                if (DocxXml.TryParseInt(n.AttrOr("val", ""), out spv)) {
+                    f.charSpacingTwips = spv;
+                }
+            } else if (ln == "szCs" || ln == "bCs" || ln == "iCs") {
+                // 复杂脚本变体：忽略。
+            } else if (reader != null) {
+                reader.Warn("rPr: 未支持的子元素 <" + ln + "> 跳过");
+            }
+        }
+    }
+}
