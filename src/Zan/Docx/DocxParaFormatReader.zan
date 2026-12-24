@@ -34,16 +34,10 @@ internal static class DocxParaFormatReader {
                     if (tn.kind != 0 || tn.LocalName() != "tab") { continue; }
                     string tval = tn.AttrOr("val", "");
                     if (tval == "clear") { continue; }
+                    string tleader = tn.AttrOr("leader", "");
                     int posTw = 0;
                     if (DocxXml.TryParseInt(tn.AttrOr("pos", ""), out posTw) && posTw > 0) {
-                        if (f.tabStopsTwips == null) { f.tabStopsTwips = new List<int>(); }
-                        int ins = f.tabStopsTwips.Count;
-                        bool dup = false;
-                        for (int k = 0; k < f.tabStopsTwips.Count; k = k + 1) {
-                            if (f.tabStopsTwips[k] == posTw) { dup = true; break; }
-                            if (f.tabStopsTwips[k] > posTw) { ins = k; break; }
-                        }
-                        if (!dup) { f.tabStopsTwips.Insert(ins, posTw); }
+                        f.AddTabStop(posTw, tval, tleader);
                     }
                 }
             } else if (ln == "numPr") {
@@ -91,7 +85,8 @@ internal static class DocxParaFormatReader {
             } else if (ln == "shd") {
                 f.shading = DocxReader.ParseShdFill(n);
             } else if (ln == "rPr") {
-                // 段落标记 run 格式：忽略。
+                if (f.markRunFormat == null) { f.markRunFormat = new DocRunFormat(); }
+                DocxRunFormatReader.Read(n, f.markRunFormat, reader);
             } else if (ln == "sectPr") {
                 DocPageSetup sp = new DocPageSetup();
                 if (reader != null) {

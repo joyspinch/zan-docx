@@ -95,6 +95,10 @@ public class DocTable : DocBlock {
     public Argb shading;
     // 表格对齐（w:tblPr/w:jc/@w:val；""|"left"|"center"|"right"）。
     public string jc;
+    // 表格样式引用（w:tblPr/w:tblStyle/@w:val；""=未设置）。
+    public string styleId;
+    // 表格条件样式掩码（w:tblPr/w:tblLook/@w:val，16 进制位掩码；-1=未设置）。
+    public int tblLookMask;
     // 默认单元格水平/垂直内边距（twip；默认上下为 0）。
     public int cellMarginX;
     public int cellMarginY;
@@ -143,6 +147,8 @@ public class DocTable : DocBlock {
         this.borders = new DocBorderSet();
         this.shading = Argb.None();
         this.jc = "";
+        this.styleId = "";
+        this.tblLookMask = -1;
         this.cellMarginX = 0;
         this.cellMarginY = 0;
         this.cellMarginBottom = -1;

@@ -753,17 +753,77 @@ public partial class DocxReader {
                 if (bottom != t.cellMarginY) { t.cellMarginBottom = bottom > 0 ? bottom : 0; }
             } else if (ln == "tblW") {
                 t.tblWXml = DocxReader.RawXml(n);
-            } else if (ln == "tblStyle" || ln == "tblpPr" || ln == "tblOverlap"
+            } else if (ln == "tblStyle") {
+                string sid = n.AttrOr("val", "");
+                if (sid.Length > 0) { t.styleId = sid; }
+                t.tblPrPreWXml = t.tblPrPreWXml + DocxReader.RawXml(n);
+            } else if (ln == "tblpPr" || ln == "tblOverlap"
                 || ln == "bidiVisual" || ln == "tblStyleRowBandSize" || ln == "tblStyleColBandSize") {
                 t.tblPrPreWXml = t.tblPrPreWXml + DocxReader.RawXml(n);
             } else if (ln == "tblCellSpacing" || ln == "tblInd") {
                 t.tblPrPostJcXml = t.tblPrPostJcXml + DocxReader.RawXml(n);
             } else if (ln == "tblLayout") {
                 t.tblPrPostShdXml = t.tblPrPostShdXml + DocxReader.RawXml(n);
+            } else if (ln == "tblLook") {
+                t.tblLookMask = DocxReader.ParseTblLookMask(n);
+                t.tblPrTailXml = t.tblPrTailXml + DocxReader.RawXml(n);
             } else {
                 t.tblPrTailXml = t.tblPrTailXml + DocxReader.RawXml(n);
             }
         }
+    }
+
+    private static int ParseHexInt(string hex) {
+        if (hex == null || hex.Length == 0) { return -1; }
+        int val = 0;
+        for (int i = 0; i < hex.Length; i = i + 1) {
+            int ch = hex[i] & 255;
+            int d = -1;
+            if (ch >= 48 && ch <= 57) { d = ch - 48; }
+            else if (ch >= 65 && ch <= 70) { d = ch - 55; }
+            else if (ch >= 97 && ch <= 102) { d = ch - 87; }
+            if (d < 0) { return -1; }
+            val = (val << 4) | d;
+        }
+        return val;
+    }
+
+    private static int ParseTblLookMask(XmlNode n) {
+        if (n == null) { return -1; }
+        int mask = DocxReader.ParseHexInt(n.AttrOr("val", ""));
+        bool anyAttr = mask >= 0;
+        if (mask < 0) { mask = 0; }
+        string fr = n.AttrOr("firstRow", "");
+        if (fr.Length > 0) {
+            anyAttr = true;
+            if (fr == "1" || fr == "true") { mask = mask | 0x0020; } else { mask = mask & (~0x0020); }
+        }
+        string lr = n.AttrOr("lastRow", "");
+        if (lr.Length > 0) {
+            anyAttr = true;
+            if (lr == "1" || lr == "true") { mask = mask | 0x0040; } else { mask = mask & (~0x0040); }
+        }
+        string fc = n.AttrOr("firstColumn", "");
+        if (fc.Length > 0) {
+            anyAttr = true;
+            if (fc == "1" || fc == "true") { mask = mask | 0x0080; } else { mask = mask & (~0x0080); }
+        }
+        string lc = n.AttrOr("lastColumn", "");
+        if (lc.Length > 0) {
+            anyAttr = true;
+            if (lc == "1" || lc == "true") { mask = mask | 0x0100; } else { mask = mask & (~0x0100); }
+        }
+        string nhb = n.AttrOr("noHBand", "");
+        if (nhb.Length > 0) {
+            anyAttr = true;
+            if (nhb == "1" || nhb == "true") { mask = mask | 0x0200; } else { mask = mask & (~0x0200); }
+        }
+        string nvb = n.AttrOr("noVBand", "");
+        if (nvb.Length > 0) {
+            anyAttr = true;
+            if (nvb == "1" || nvb == "true") { mask = mask | 0x0400; } else { mask = mask & (~0x0400); }
+        }
+        return anyAttr ? mask : -1;
     }
 
     private DocTableRow ParseTableRow(XmlNode el, int depth) {
@@ -936,6 +996,9 @@ public partial class DocxReader {
                 if (DocxXml.TryParseInt(n.AttrOr("bottom", ""), out v)) { page.marginBottom = v; }
                 if (DocxXml.TryParseInt(n.AttrOr("left", ""), out v)) { page.marginLeft = v; }
                 if (DocxXml.TryParseInt(n.AttrOr("right", ""), out v)) { page.marginRight = v; }
+                if (DocxXml.TryParseInt(n.AttrOr("header", ""), out v) && v >= 0) { page.headerDist = v; }
+                if (DocxXml.TryParseInt(n.AttrOr("footer", ""), out v) && v >= 0) { page.footerDist = v; }
+                if (DocxXml.TryParseInt(n.AttrOr("gutter", ""), out v) && v >= 0) { page.gutter = v; }
             } else if (ln == "cols") {
                 int v = 0;
                 if (DocxXml.TryParseInt(n.AttrOr("num", ""), out v) && v >= 1) {

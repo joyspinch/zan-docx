@@ -18,6 +18,12 @@ public class DocPageSetup {
     public int marginLeft;
     // 右边距（w:pgMar w:right，twip）。
     public int marginRight;
+    // 页眉距顶边（w:pgMar w:header，twip；默认 720）。
+    public int headerDist;
+    // 页脚距底边（w:pgMar w:footer，twip；默认 720）。
+    public int footerDist;
+    // 装订线（w:pgMar w:gutter，twip；默认 0）。
+    public int gutter;
     // 页面分栏（w:sectPr/w:cols）：栏数（1..4）、栏间距（twip，默认 720=12.7mm）、栏间分隔线。
     public int colNum;
     public int colSpace;
@@ -45,6 +51,9 @@ public class DocPageSetup {
         this.marginBottom = 1440;
         this.marginLeft = 1800;
         this.marginRight = 1800;
+        this.headerDist = 720;
+        this.footerDist = 720;
+        this.gutter = 0;
         this.colNum = 1;
         this.colSpace = 720;
         this.colSep = false;
@@ -66,6 +75,9 @@ public class DocPageSetup {
         c.marginBottom = this.marginBottom;
         c.marginLeft = this.marginLeft;
         c.marginRight = this.marginRight;
+        c.headerDist = this.headerDist;
+        c.footerDist = this.footerDist;
+        c.gutter = this.gutter;
         c.colNum = this.colNum;
         c.colSpace = this.colSpace;
         c.colSep = this.colSep;

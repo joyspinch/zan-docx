@@ -1,4 +1,22 @@
+using System.Collections.Generic;
+using Zan.Office.Core;
+
 namespace Zan.Docx;
+
+// 表格条件格式（w:tblStylePr w:type="firstRow"/"lastRow"/"firstCol"/"lastCol"/"band1Horz"/"band2Horz"/"band1Vert"/"band2Vert"/...）。
+public class DocTableCondStyle {
+    public DocBorderSet borders;
+    public Argb shading;
+    public DocRunFormat runFormat;
+    public DocParaFormat paraFormat;
+
+    public DocTableCondStyle() {
+        this.borders = new DocBorderSet();
+        this.shading = Argb.None();
+        this.runFormat = new DocRunFormat();
+        this.paraFormat = new DocParaFormat();
+    }
+}
 
 // 样式定义（w:style）。格式字段与直接格式同一形态（DocRunFormat/DocParaFormat，
 // 同一套"未设置"哨兵），合并链直接复用 ApplyOver。
@@ -19,6 +37,11 @@ public class DocStyle {
     public DocRunFormat runFormat;
     // 样式自带段落格式（w:pPr；只含已设字段。字符样式不用）。
     public DocParaFormat paraFormat;
+    // 表格样式级默认边框与底纹（w:style w:type="table" 下的 w:tblPr/w:tcPr）。
+    public DocBorderSet tblBorders;
+    public Argb tblShading;
+    // 表格条件格式映射（key = w:tblStylePr/@w:type）。
+    public Dictionary<string, DocTableCondStyle> tblCondStyles;
 
     public DocStyle(DocStyleKind kind, string styleId) {
         this.kind = kind;
@@ -28,5 +51,8 @@ public class DocStyle {
         this.isDefault = false;
         this.runFormat = new DocRunFormat();
         this.paraFormat = new DocParaFormat();
+        this.tblBorders = null;
+        this.tblShading = Argb.None();
+        this.tblCondStyles = null;
     }
 }

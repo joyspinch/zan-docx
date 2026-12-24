@@ -1,21 +1,9 @@
+using System.Collections.Generic;
+using Zan.Office.Core;
+
 namespace Zan.Docx;
 
-// 有效格式解析器：**三级合并**的正式顺序在这里（读写两侧与波次 3 排版接入
-// 共用同一实现，避免各处自算）。
-//
-// run 有效格式（EffectiveRun），后位覆盖前位：
-//   1. docDefaults/rPrDefault/rPr
-//   2. 段落样式链的 rPr（自 basedOn 根到叶——链根是"Normal"一类）
-//   3. 字符样式链的 rPr（入口 = 直接格式里的 rStyle）
-//   4. 直接 rPr（run 自己的 w:rPr）
-//
-// 段落有效格式（EffectivePara），后位覆盖前位：
-//   1. docDefaults/pPrDefault/pPr
-//   2. 段落样式链的 pPr（根到叶）
-//   3. 直接 pPr（段落自己的 w:pPr）
-//
-// 表格样式（table style）本版不解析，不参与链（边界见 API）。
-// "已设字段"判定与叠覆盖规则统一在 DocRunFormat/DocParaFormat.ApplyOver。
+// 有效格式解析器：**三级合并**的正式顺序在这里（读写两侧与排版接入共用同一实现）。
 public static class DocStyles {
     // run 有效格式。paraStyleId 可为 ""；direct 可为 null（按全空处理）。
     public static DocRunFormat EffectiveRun(DocStyleTable styles, string paraStyleId, DocRunFormat direct) {
@@ -26,12 +14,11 @@ public static class DocStyles {
                 ? paraStyleId
                 : styles.DefaultParagraphStyleId();
             List<DocStyle> chain = styles.Chain(effParaStyle);
-            for (int i = chain.Count - 1; i >= 0; i = i - 1) {   // 叶先序表 → 从根到叶叠
+            for (int i = chain.Count - 1; i >= 0; i = i - 1) {
                 eff.ApplyOver(chain[i].runFormat);
             }
         }
         if (direct != null) {
-            // 字符样式链（入口是直接格式里的 rStyle）排在段落样式之后、直接格式之前。
             if (styles != null && direct.rStyle.Length > 0) {
                 List<DocStyle> charChain = styles.Chain(direct.rStyle);
                 for (int i = charChain.Count - 1; i >= 0; i = i - 1) {
@@ -60,5 +47,90 @@ public static class DocStyles {
             eff.ApplyOver(direct);
         }
         return eff;
+    }
+
+    // 表格有效边框（表格样式链根→叶，再叠表格自身 w:tblPr/w:tblBorders）。
+    public static DocBorderSet EffectiveTableBorders(DocStyleTable styles, DocTable tbl) {
+        DocBorderSet eff = new DocBorderSet();
+        if (tbl == null) { return eff; }
+        if (styles != null && tbl.styleId != null && tbl.styleId.Length > 0) {
+            List<DocStyle> chain = styles.Chain(tbl.styleId);
+            for (int i = chain.Count - 1; i >= 0; i = i - 1) {
+                if (chain[i].tblBorders != null) { eff.ApplyOver(chain[i].tblBorders); }
+            }
+        }
+        if (tbl.borders != null) { eff.ApplyOver(tbl.borders); }
+        return eff;
+    }
+
+    // 表格有效底纹（表格样式链根→叶，再叠表格自身 w:tblPr/w:shd）。
+    public static Argb EffectiveTableShading(DocStyleTable styles, DocTable tbl) {
+        Argb eff = Argb.None();
+        if (tbl == null) { return eff; }
+        if (styles != null && tbl.styleId != null && tbl.styleId.Length > 0) {
+            List<DocStyle> chain = styles.Chain(tbl.styleId);
+            for (int i = chain.Count - 1; i >= 0; i = i - 1) {
+                if (!chain[i].tblShading.IsNone()) { eff = chain[i].tblShading; }
+            }
+        }
+        if (!tbl.shading.IsNone()) { eff = tbl.shading; }
+        return eff;
+    }
+
+    // 表格条件单元格样式（按 tblLook 位掩码叠加 wholeTable → band → first/lastRow/Col → 角落）。
+    public static void EffectiveTableCellStyle(DocStyleTable styles, DocTable tbl,
+        int rowIdx, int rowCount, int colIdx, int colCount,
+        out DocBorderSet outBorders, out Argb outShading, out DocRunFormat outRun) {
+        outBorders = new DocBorderSet();
+        outShading = Argb.None();
+        outRun = new DocRunFormat();
+        if (styles == null || tbl == null || tbl.styleId == null || tbl.styleId.Length == 0) { return; }
+        List<DocStyle> chain = styles.Chain(tbl.styleId);
+        if (chain.Count == 0) { return; }
+        int look = tbl.tblLookMask >= 0 ? tbl.tblLookMask : 0x04A0;
+        bool useFirstRow = (look & 0x0020) != 0;
+        bool useLastRow = (look & 0x0040) != 0;
+        bool useFirstCol = (look & 0x0080) != 0;
+        bool useLastCol = (look & 0x0100) != 0;
+        bool noHBand = (look & 0x0200) != 0;
+        bool noVBand = (look & 0x0400) != 0;
+
+        List<string> conds = new List<string>();
+        conds.Add("wholeTable");
+        if (!noVBand) {
+            int vc = colIdx - (useFirstCol ? 1 : 0);
+            if (vc >= 0 && (!useLastCol || colIdx < colCount - 1)) {
+                conds.Add((vc % 2 == 0) ? "band1Vert" : "band2Vert");
+            }
+        }
+        if (!noHBand) {
+            int hr = rowIdx - (useFirstRow ? 1 : 0);
+            if (hr >= 0 && (!useLastRow || rowIdx < rowCount - 1)) {
+                conds.Add((hr % 2 == 0) ? "band1Horz" : "band2Horz");
+            }
+        }
+        if (useFirstCol && colIdx == 0) { conds.Add("firstCol"); }
+        if (useLastCol && colIdx == colCount - 1) { conds.Add("lastCol"); }
+        if (useFirstRow && rowIdx == 0) { conds.Add("firstRow"); }
+        if (useLastRow && rowIdx == rowCount - 1) { conds.Add("lastRow"); }
+        if (useFirstRow && useFirstCol && rowIdx == 0 && colIdx == 0) { conds.Add("nwCell"); }
+        if (useFirstRow && useLastCol && rowIdx == 0 && colIdx == colCount - 1) { conds.Add("neCell"); }
+        if (useLastRow && useFirstCol && rowIdx == rowCount - 1 && colIdx == 0) { conds.Add("swCell"); }
+        if (useLastRow && useLastCol && rowIdx == rowCount - 1 && colIdx == colCount - 1) { conds.Add("seCell"); }
+
+        for (int i = chain.Count - 1; i >= 0; i = i - 1) {
+            DocStyle st = chain[i];
+            if (st.runFormat != null && st.runFormat.HasAny()) { outRun.ApplyOver(st.runFormat); }
+            if (st.tblCondStyles == null) { continue; }
+            for (int ci = 0; ci < conds.Count; ci = ci + 1) {
+                string key = conds[ci];
+                if (!st.tblCondStyles.ContainsKey(key)) { continue; }
+                DocTableCondStyle cs = st.tblCondStyles[key];
+                if (cs == null) { continue; }
+                if (cs.borders != null && cs.borders.AnySet()) { outBorders.ApplyOver(cs.borders); }
+                if (!cs.shading.IsNone()) { outShading = cs.shading; }
+                if (cs.runFormat != null && cs.runFormat.HasAny()) { outRun.ApplyOver(cs.runFormat); }
+            }
+        }
     }
 }

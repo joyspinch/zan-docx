@@ -931,7 +931,18 @@ public partial class DocxWriter {
             sb.Append("<w:tabs>");
             for (int ti = 0; ti < f.tabStopsTwips.Count; ti = ti + 1) {
                 if (f.tabStopsTwips[ti] > 0) {
-                    sb.Append("<w:tab w:val=\"left\" w:pos=\"").Append(f.tabStopsTwips[ti]).Append("\"/>");
+                    string tAlign = f.TabStopAlignAt(ti);
+                    if (tAlign.Length == 0) { tAlign = "left"; }
+                    string tLeader = f.TabStopLeaderAt(ti);
+                    sb.Append("<w:tab w:val=\"");
+                    DocxWriter.AppendEscAttr(sb, tAlign);
+                    if (tLeader.Length > 0 && tLeader != "none") {
+                        sb.Append("\" w:leader=\"");
+                        DocxWriter.AppendEscAttr(sb, tLeader);
+                    }
+                    sb.Append("\" w:pos=\"");
+                    sb.Append(f.tabStopsTwips[ti]);
+                    sb.Append("\"/>");
                 }
             }
             sb.Append("</w:tabs>");
@@ -961,6 +972,9 @@ public partial class DocxWriter {
             sb.Append("<w:jc w:val=\"");
             DocxWriter.AppendEscAttr(sb, f.jc);
             sb.Append("\"/>");
+        }
+        if (f.markRunFormat != null && f.markRunFormat.HasAny()) {
+            this.RunFormatXml(sb, f.markRunFormat);
         }
         if (f.sectPr != null) {
             this.SectPrXmlCore(sb, f.sectPr, true);
@@ -1016,9 +1030,21 @@ public partial class DocxWriter {
         sb.Append("</w:").Append(tag).Append(">");
     }
 
+    private static void AppendHex4(StringBuilder sb, int v) {
+        string[] h = DocxWriter.EnsureByteHex256();
+        sb.Append(h[(v >> 8) & 255]);
+        sb.Append(h[v & 255]);
+    }
+
     private void TableXml(StringBuilder sb, DocTable t) {
         sb.Append("<w:tbl><w:tblPr>");
-        if (this.RawEnabled() && t.tblPrPreWXml != null && t.tblPrPreWXml.Length > 0) {
+        bool rawPreW = this.RawEnabled() && t.tblPrPreWXml != null && t.tblPrPreWXml.Length > 0;
+        if (t.styleId != null && t.styleId.Length > 0 && (!rawPreW || t.tblPrPreWXml.IndexOf("tblStyle") < 0)) {
+            sb.Append("<w:tblStyle w:val=\"");
+            DocxWriter.AppendEscAttr(sb, t.styleId);
+            sb.Append("\"/>");
+        }
+        if (rawPreW) {
             sb.Append(t.tblPrPreWXml);
         }
         if (this.RawEnabled() && t.tblWXml != null && t.tblWXml.Length > 0) {
@@ -1055,7 +1081,26 @@ public partial class DocxWriter {
             if (t.cellMarginX > 0) { sb.Append("<w:right w:w=\"").Append(t.cellMarginX).Append("\" w:type=\"dxa\"/>"); }
             sb.Append("</w:tblCellMar>");
         }
-        if (this.RawEnabled() && t.tblPrTailXml != null && t.tblPrTailXml.Length > 0) {
+        bool rawTail = this.RawEnabled() && t.tblPrTailXml != null && t.tblPrTailXml.Length > 0;
+        if (t.tblLookMask >= 0 && (!rawTail || t.tblPrTailXml.IndexOf("tblLook") < 0)) {
+            int m = t.tblLookMask;
+            sb.Append("<w:tblLook w:val=\"");
+            DocxWriter.AppendHex4(sb, m);
+            sb.Append("\" w:firstRow=\"");
+            sb.Append((m & 0x0020) != 0 ? "1" : "0");
+            sb.Append("\" w:lastRow=\"");
+            sb.Append((m & 0x0040) != 0 ? "1" : "0");
+            sb.Append("\" w:firstColumn=\"");
+            sb.Append((m & 0x0080) != 0 ? "1" : "0");
+            sb.Append("\" w:lastColumn=\"");
+            sb.Append((m & 0x0100) != 0 ? "1" : "0");
+            sb.Append("\" w:noHBand=\"");
+            sb.Append((m & 0x0200) != 0 ? "1" : "0");
+            sb.Append("\" w:noVBand=\"");
+            sb.Append((m & 0x0400) != 0 ? "1" : "0");
+            sb.Append("\"/>");
+        }
+        if (rawTail) {
             sb.Append(t.tblPrTailXml);
         }
         sb.Append("</w:tblPr>");
@@ -1215,7 +1260,9 @@ public partial class DocxWriter {
             "\" w:right=\"" + page.marginRight.ToString() +
             "\" w:bottom=\"" + page.marginBottom.ToString() +
             "\" w:left=\"" + page.marginLeft.ToString() +
-            "\" w:header=\"720\" w:footer=\"720\" w:gutter=\"0\"/>");
+            "\" w:header=\"" + page.headerDist.ToString() +
+            "\" w:footer=\"" + page.footerDist.ToString() +
+            "\" w:gutter=\"" + page.gutter.ToString() + "\"/>");
         if (this.RawEnabled() && page.extraPreCols.Length > 0) { sb.Append(page.extraPreCols); }
         if (page.colNum > 1 || page.colSep || page.colSpace != 720) {
             sb.Append("<w:cols");
@@ -1309,11 +1356,53 @@ public partial class DocxWriter {
             DocxWriter.AppendEscAttr(sb, s.basedOn);
             sb.Append("\"/>");
         }
-        if (s.kind == DocStyleKind.Paragraph && s.paraFormat.HasAny()) {
+        if ((s.kind == DocStyleKind.Paragraph || s.kind == DocStyleKind.Table) && s.paraFormat.HasAny()) {
             this.ParaFormatXml(sb, s.paraFormat);
         }
-        if ((s.kind == DocStyleKind.Paragraph || s.kind == DocStyleKind.Character) && s.runFormat.HasAny()) {
+        if ((s.kind == DocStyleKind.Paragraph || s.kind == DocStyleKind.Character || s.kind == DocStyleKind.Table) && s.runFormat.HasAny()) {
             this.RunFormatXml(sb, s.runFormat);
+        }
+        if (s.kind == DocStyleKind.Table) {
+            bool hasTblBdr = s.tblBorders != null && s.tblBorders.AnySet();
+            bool hasTblShd = !s.tblShading.IsNone();
+            if (hasTblBdr || hasTblShd) {
+                sb.Append("<w:tblPr>");
+                if (hasTblBdr) { DocxWriter.WriteBorderSetXml(sb, "tblBorders", s.tblBorders, true); }
+                if (hasTblShd) {
+                    sb.Append("<w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"");
+                    DocxWriter.AppendHex6(sb, s.tblShading);
+                    sb.Append("\"/>");
+                }
+                sb.Append("</w:tblPr>");
+            }
+            if (s.tblCondStyles != null) {
+                foreach (string ctype in s.tblCondStyles) {
+                    DocTableCondStyle cs = null;
+                    if (!s.tblCondStyles.TryGetValue(ctype, out cs) || cs == null) { continue; }
+                    sb.Append("<w:tblStylePr w:type=\"");
+                    DocxWriter.AppendEscAttr(sb, ctype);
+                    sb.Append("\">");
+                    if (cs.paraFormat != null && cs.paraFormat.HasAny()) {
+                        this.ParaFormatXml(sb, cs.paraFormat);
+                    }
+                    if (cs.runFormat != null && cs.runFormat.HasAny()) {
+                        this.RunFormatXml(sb, cs.runFormat);
+                    }
+                    bool cHasBdr = cs.borders != null && cs.borders.AnySet();
+                    bool cHasShd = !cs.shading.IsNone();
+                    if (cHasBdr || cHasShd) {
+                        sb.Append("<w:tcPr>");
+                        if (cHasBdr) { DocxWriter.WriteBorderSetXml(sb, "tcBorders", cs.borders, false); }
+                        if (cHasShd) {
+                            sb.Append("<w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"");
+                            DocxWriter.AppendHex6(sb, cs.shading);
+                            sb.Append("\"/>");
+                        }
+                        sb.Append("</w:tcPr>");
+                    }
+                    sb.Append("</w:tblStylePr>");
+                }
+            }
         }
         sb.Append("</w:style>");
     }

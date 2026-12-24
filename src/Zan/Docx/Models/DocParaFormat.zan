@@ -22,6 +22,9 @@ public class DocParaFormat {
     public DocTriState widowControl;
     // 自定义制表位列表（w:tabs/w:tab/@w:pos，twip，升序；null=未设置）。
     public List<int> tabStopsTwips;
+    // 与 tabStopsTwips 等长：对齐方式（"left"/"center"/"right"/"decimal"/"bar"）与引导符（""/"dot"/"hyphen"/"underscore"/"middleDot"/"heavy"）。
+    public List<string> tabStopAligns;
+    public List<string> tabStopLeaders;
     // 编号列表 id（w:numPr/w:numId val；-1=未设置；0=显式脱离编号；≥1=编号组）。
     // 本版只记引用，numbering.xml 不解析（边界见 API）。
     public int numId;
@@ -54,6 +57,8 @@ public class DocParaFormat {
     public Argb shading;
     // 段落边框（w:pPr/w:pBdr；null=未设置）。
     public DocBorderSet borders;
+    // 段落标记格式（w:pPr/w:rPr；控制空段落行高及默认字体；null=未设置）。
+    public DocRunFormat markRunFormat;
 
     public DocParaFormat() {
         this.styleId = "";
@@ -62,6 +67,8 @@ public class DocParaFormat {
         this.keepLines = DocTriState.Inherit;
         this.widowControl = DocTriState.Inherit;
         this.tabStopsTwips = null;
+        this.tabStopAligns = null;
+        this.tabStopLeaders = null;
         this.numId = -1;
         this.ilvl = -1;
         this.jc = "";
@@ -76,6 +83,44 @@ public class DocParaFormat {
         this.sectPr = null;
         this.shading = Argb.None();
         this.borders = null;
+        this.markRunFormat = null;
+    }
+
+    public string TabStopAlignAt(int idx) {
+        if (this.tabStopAligns != null && idx >= 0 && idx < this.tabStopAligns.Count && this.tabStopAligns[idx] != null && this.tabStopAligns[idx].Length > 0) {
+            return this.tabStopAligns[idx];
+        }
+        return "left";
+    }
+
+    public string TabStopLeaderAt(int idx) {
+        if (this.tabStopLeaders != null && idx >= 0 && idx < this.tabStopLeaders.Count && this.tabStopLeaders[idx] != null) {
+            return this.tabStopLeaders[idx];
+        }
+        return "";
+    }
+
+    public void AddTabStop(int posTwips, string align, string leader) {
+        if (posTwips <= 0) { return; }
+        string a = (align != null && align.Length > 0) ? align : "left";
+        string l = (leader != null && leader != "none") ? leader : "";
+        if (this.tabStopsTwips == null) { this.tabStopsTwips = new List<int>(); }
+        if (this.tabStopAligns == null) { this.tabStopAligns = new List<string>(); }
+        if (this.tabStopLeaders == null) { this.tabStopLeaders = new List<string>(); }
+        while (this.tabStopAligns.Count < this.tabStopsTwips.Count) { this.tabStopAligns.Add("left"); }
+        while (this.tabStopLeaders.Count < this.tabStopsTwips.Count) { this.tabStopLeaders.Add(""); }
+        int ins = this.tabStopsTwips.Count;
+        for (int k = 0; k < this.tabStopsTwips.Count; k = k + 1) {
+            if (this.tabStopsTwips[k] == posTwips) {
+                this.tabStopAligns[k] = a;
+                this.tabStopLeaders[k] = l;
+                return;
+            }
+            if (this.tabStopsTwips[k] > posTwips) { ins = k; break; }
+        }
+        this.tabStopsTwips.Insert(ins, posTwips);
+        this.tabStopAligns.Insert(ins, a);
+        this.tabStopLeaders.Insert(ins, l);
     }
 
     // 是否有任何已设字段（全空 = 不写 pPr）。
@@ -99,6 +144,7 @@ public class DocParaFormat {
         if (this.sectPr != null) { return true; }
         if (!this.shading.IsNone()) { return true; }
         if (this.borders != null && this.borders.AnySet()) { return true; }
+        if (this.markRunFormat != null && this.markRunFormat.HasAny()) { return true; }
         return false;
     }
 
@@ -112,8 +158,12 @@ public class DocParaFormat {
         if (over.widowControl != DocTriState.Inherit) { this.widowControl = over.widowControl; }
         if (over.tabStopsTwips != null && over.tabStopsTwips.Count > 0) {
             this.tabStopsTwips = new List<int>();
+            this.tabStopAligns = new List<string>();
+            this.tabStopLeaders = new List<string>();
             for (int ti = 0; ti < over.tabStopsTwips.Count; ti = ti + 1) {
                 this.tabStopsTwips.Add(over.tabStopsTwips[ti]);
+                this.tabStopAligns.Add(over.TabStopAlignAt(ti));
+                this.tabStopLeaders.Add(over.TabStopLeaderAt(ti));
             }
         }
         if (over.numId != -1) { this.numId = over.numId; }
@@ -132,6 +182,10 @@ public class DocParaFormat {
         if (over.borders != null && over.borders.AnySet()) {
             if (this.borders == null) { this.borders = new DocBorderSet(); }
             this.borders.ApplyOver(over.borders);
+        }
+        if (over.markRunFormat != null && over.markRunFormat.HasAny()) {
+            if (this.markRunFormat == null) { this.markRunFormat = new DocRunFormat(); }
+            this.markRunFormat.ApplyOver(over.markRunFormat);
         }
     }
 
@@ -152,8 +206,12 @@ public class DocParaFormat {
         f.widowControl = this.widowControl;
         if (this.tabStopsTwips != null) {
             f.tabStopsTwips = new List<int>();
+            f.tabStopAligns = new List<string>();
+            f.tabStopLeaders = new List<string>();
             for (int ti = 0; ti < this.tabStopsTwips.Count; ti = ti + 1) {
                 f.tabStopsTwips.Add(this.tabStopsTwips[ti]);
+                f.tabStopAligns.Add(this.TabStopAlignAt(ti));
+                f.tabStopLeaders.Add(this.TabStopLeaderAt(ti));
             }
         }
         f.numId = this.numId;
@@ -172,6 +230,7 @@ public class DocParaFormat {
         f.sectPr = this.sectPr != null ? this.sectPr.Clone() : null;
         f.shading = this.shading;
         f.borders = this.borders != null ? this.borders.Clone() : null;
+        f.markRunFormat = this.markRunFormat != null ? this.markRunFormat.Clone() : null;
         return f;
     }
 }

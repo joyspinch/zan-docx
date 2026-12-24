@@ -75,12 +75,65 @@ internal class DocxStyleReader {
             } else if (ln == "basedOn") {
                 s.basedOn = n.AttrOr("val", "");
             } else if (ln == "rPr") {
-                if (kind == DocStyleKind.Paragraph || kind == DocStyleKind.Character) {
+                if (kind == DocStyleKind.Paragraph || kind == DocStyleKind.Character || kind == DocStyleKind.Table) {
                     DocxRunFormatReader.Read(n, s.runFormat, this.host);
                 }
             } else if (ln == "pPr") {
-                if (kind == DocStyleKind.Paragraph) {
+                if (kind == DocStyleKind.Paragraph || kind == DocStyleKind.Table) {
                     DocxParaFormatReader.Read(n, s.paraFormat, this.host);
+                }
+            } else if (ln == "tblPr" && kind == DocStyleKind.Table) {
+                XmlNode tb = n.Element("tblBorders");
+                if (tb != null) {
+                    if (s.tblBorders == null) { s.tblBorders = new DocBorderSet(); }
+                    DocxReader.ParseBorderSet(tb, s.tblBorders);
+                }
+                XmlNode tshd = n.Element("shd");
+                if (tshd != null) {
+                    Argb sh = DocxReader.ParseShdFill(tshd);
+                    if (!sh.IsNone()) { s.tblShading = sh; }
+                }
+            } else if (ln == "tcPr" && kind == DocStyleKind.Table) {
+                XmlNode tcb = n.Element("tcBorders");
+                if (tcb != null) {
+                    if (s.tblBorders == null) { s.tblBorders = new DocBorderSet(); }
+                    DocxReader.ParseBorderSet(tcb, s.tblBorders);
+                }
+                XmlNode tcshd = n.Element("shd");
+                if (tcshd != null) {
+                    Argb sh = DocxReader.ParseShdFill(tcshd);
+                    if (!sh.IsNone()) { s.tblShading = sh; }
+                }
+            } else if (ln == "tblStylePr" && kind == DocStyleKind.Table) {
+                string ctype = n.AttrOr("type", "");
+                if (ctype.Length > 0) {
+                    if (s.tblCondStyles == null) { s.tblCondStyles = new Dictionary<string, DocTableCondStyle>(); }
+                    DocTableCondStyle cs = s.tblCondStyles.ContainsKey(ctype) ? s.tblCondStyles[ctype] : new DocTableCondStyle();
+                    XmlNode crPr = n.Element("rPr");
+                    if (crPr != null) { DocxRunFormatReader.Read(crPr, cs.runFormat, this.host); }
+                    XmlNode cpPr = n.Element("pPr");
+                    if (cpPr != null) { DocxParaFormatReader.Read(cpPr, cs.paraFormat, this.host); }
+                    XmlNode ctcPr = n.Element("tcPr");
+                    if (ctcPr != null) {
+                        XmlNode ctb = ctcPr.Element("tcBorders");
+                        if (ctb != null) { DocxReader.ParseBorderSet(ctb, cs.borders); }
+                        XmlNode csh = ctcPr.Element("shd");
+                        if (csh != null) {
+                            Argb ccol = DocxReader.ParseShdFill(csh);
+                            if (!ccol.IsNone()) { cs.shading = ccol; }
+                        }
+                    }
+                    XmlNode ctblPr = n.Element("tblPr");
+                    if (ctblPr != null) {
+                        XmlNode ctb2 = ctblPr.Element("tblBorders");
+                        if (ctb2 != null) { DocxReader.ParseBorderSet(ctb2, cs.borders); }
+                        XmlNode csh2 = ctblPr.Element("shd");
+                        if (csh2 != null) {
+                            Argb ccol2 = DocxReader.ParseShdFill(csh2);
+                            if (!ccol2.IsNone()) { cs.shading = ccol2; }
+                        }
+                    }
+                    s.tblCondStyles[ctype] = cs;
                 }
             } else if (ln == "next" || ln == "link" || ln == "autoRedefine" ||
                        ln == "hidden" || ln == "uiPriority" || ln == "semiHidden" ||
