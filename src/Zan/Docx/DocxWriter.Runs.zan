@@ -919,6 +919,30 @@ public partial class DocxWriter {
             DocxWriter.AppendEscAttr(sb, f.vertAlign);
             sb.Append("\"/>");
         }
+        if (f.emphasisMark.Length > 0) {
+            sb.Append("<w:em w:val=\"");
+            DocxWriter.AppendEscAttr(sb, f.emphasisMark);
+            sb.Append("\"/>");
+        }
+        if (f.lang.Length > 0 || f.eastAsiaLang.Length > 0 || f.bidiLang.Length > 0) {
+            sb.Append("<w:lang");
+            if (f.lang.Length > 0) {
+                sb.Append(" w:val=\"");
+                DocxWriter.AppendEscAttr(sb, f.lang);
+                sb.Append("\"");
+            }
+            if (f.eastAsiaLang.Length > 0) {
+                sb.Append(" w:eastAsia=\"");
+                DocxWriter.AppendEscAttr(sb, f.eastAsiaLang);
+                sb.Append("\"");
+            }
+            if (f.bidiLang.Length > 0) {
+                sb.Append(" w:bidi=\"");
+                DocxWriter.AppendEscAttr(sb, f.bidiLang);
+                sb.Append("\"");
+            }
+            sb.Append("/>");
+        }
         if (f.rtl != DocTriState.Inherit) { DocxWriter.AppendTriXml(sb, "rtl", f.rtl); }
         sb.Append("</w:rPr>");
     }
@@ -991,6 +1015,18 @@ public partial class DocxWriter {
         }
         if (f.overflowPunct != DocTriState.Inherit) {
             DocxWriter.AppendTriXml(sb, "overflowPunct", f.overflowPunct);
+        }
+        if (f.autoSpaceDE != DocTriState.Inherit) {
+            DocxWriter.AppendTriXml(sb, "autoSpaceDE", f.autoSpaceDE);
+        }
+        if (f.autoSpaceDN != DocTriState.Inherit) {
+            DocxWriter.AppendTriXml(sb, "autoSpaceDN", f.autoSpaceDN);
+        }
+        if (f.snapToGrid != DocTriState.Inherit) {
+            DocxWriter.AppendTriXml(sb, "snapToGrid", f.snapToGrid);
+        }
+        if (f.suppressAutoHyphens != DocTriState.Inherit) {
+            DocxWriter.AppendTriXml(sb, "suppressAutoHyphens", f.suppressAutoHyphens);
         }
         if (f.bidi != DocTriState.Inherit) {
             DocxWriter.AppendTriXml(sb, "bidi", f.bidi);

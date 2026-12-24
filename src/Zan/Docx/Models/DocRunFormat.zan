@@ -59,6 +59,12 @@ public class DocRunFormat {
     public DocTriState noProof;
     // 字符边框（w:rPr/w:bdr；val/sz/color；null 或未设置 = 无边框）。
     public DocBorderEdge border;
+    // 着重号（w:rPr/w:em/@w:val，如 "dot"/"underDot"/"circle"/"comma"/"none"；""=未设置）。
+    public string emphasisMark;
+    // 语言标签（w:rPr/w:lang/@w:val, @w:eastAsia, @w:bidi；""=未设置）。
+    public string lang;
+    public string eastAsiaLang;
+    public string bidiLang;
 
     public DocRunFormat() {
         this.rStyle = "";
@@ -86,6 +92,10 @@ public class DocRunFormat {
         this.rtl = DocTriState.Inherit;
         this.noProof = DocTriState.Inherit;
         this.border = null;
+        this.emphasisMark = "";
+        this.lang = "";
+        this.eastAsiaLang = "";
+        this.bidiLang = "";
     }
 
     // 是否有任何已设字段（全空 = 不用写 rPr 也不用挂 run）。
@@ -115,6 +125,8 @@ public class DocRunFormat {
         if (this.rtl != DocTriState.Inherit) { return true; }
         if (this.noProof != DocTriState.Inherit) { return true; }
         if (this.border != null && this.border.IsSet()) { return true; }
+        if (this.emphasisMark.Length > 0) { return true; }
+        if (this.lang.Length > 0 || this.eastAsiaLang.Length > 0 || this.bidiLang.Length > 0) { return true; }
         return false;
     }
 
@@ -150,6 +162,10 @@ public class DocRunFormat {
             if (this.border == null) { this.border = new DocBorderEdge(); }
             this.border.ApplyOver(over.border);
         }
+        if (over.emphasisMark.Length > 0) { this.emphasisMark = over.emphasisMark; }
+        if (over.lang.Length > 0) { this.lang = over.lang; }
+        if (over.eastAsiaLang.Length > 0) { this.eastAsiaLang = over.eastAsiaLang; }
+        if (over.bidiLang.Length > 0) { this.bidiLang = over.bidiLang; }
     }
 
     // 生成合并后的新对象（不改动任一入参）。
@@ -187,6 +203,10 @@ public class DocRunFormat {
         r.rtl = this.rtl;
         r.noProof = this.noProof;
         r.border = this.border != null ? this.border.Clone() : null;
+        r.emphasisMark = this.emphasisMark;
+        r.lang = this.lang;
+        r.eastAsiaLang = this.eastAsiaLang;
+        r.bidiLang = this.bidiLang;
         return r;
     }
 
@@ -301,6 +321,26 @@ public class DocRunFormat {
 
     public DocRunFormat SetNoProof(bool on) {
         this.noProof = on ? DocTriState.On : DocTriState.Off;
+        return this;
+    }
+
+    public DocRunFormat SetEmphasisMark(string val) {
+        this.emphasisMark = val == null ? "" : val;
+        return this;
+    }
+
+    public DocRunFormat SetLang(string val) {
+        this.lang = val == null ? "" : val;
+        return this;
+    }
+
+    public DocRunFormat SetEastAsiaLang(string val) {
+        this.eastAsiaLang = val == null ? "" : val;
+        return this;
+    }
+
+    public DocRunFormat SetBidiLang(string val) {
+        this.bidiLang = val == null ? "" : val;
         return this;
     }
 }

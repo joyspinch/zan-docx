@@ -31,6 +31,14 @@ public class DocParaFormat {
     public DocTriState wordWrap;
     // 标点溢出边界（w:overflowPunct，三态）。
     public DocTriState overflowPunct;
+    // 自动调整中文与西文间距（w:autoSpaceDE，三态）。
+    public DocTriState autoSpaceDE;
+    // 自动调整中文与数字间距（w:autoSpaceDN，三态）。
+    public DocTriState autoSpaceDN;
+    // 段落对齐到文档网格（w:snapToGrid，三态）。
+    public DocTriState snapToGrid;
+    // 禁止自动断字（w:suppressAutoHyphens，三态）。
+    public DocTriState suppressAutoHyphens;
     // 自定义制表位列表（w:tabs/w:tab/@w:pos，twip，升序；null=未设置）。
     public List<int> tabStopsTwips;
     // 与 tabStopsTwips 等长：对齐方式（"left"/"center"/"right"/"decimal"/"bar"）与引导符（""/"dot"/"hyphen"/"underscore"/"middleDot"/"heavy"）。
@@ -96,6 +104,10 @@ public class DocParaFormat {
         this.kinsoku = DocTriState.Inherit;
         this.wordWrap = DocTriState.Inherit;
         this.overflowPunct = DocTriState.Inherit;
+        this.autoSpaceDE = DocTriState.Inherit;
+        this.autoSpaceDN = DocTriState.Inherit;
+        this.snapToGrid = DocTriState.Inherit;
+        this.suppressAutoHyphens = DocTriState.Inherit;
         this.tabStopsTwips = null;
         this.tabStopAligns = null;
         this.tabStopLeaders = null;
@@ -172,6 +184,10 @@ public class DocParaFormat {
         if (this.kinsoku != DocTriState.Inherit) { return true; }
         if (this.wordWrap != DocTriState.Inherit) { return true; }
         if (this.overflowPunct != DocTriState.Inherit) { return true; }
+        if (this.autoSpaceDE != DocTriState.Inherit) { return true; }
+        if (this.autoSpaceDN != DocTriState.Inherit) { return true; }
+        if (this.snapToGrid != DocTriState.Inherit) { return true; }
+        if (this.suppressAutoHyphens != DocTriState.Inherit) { return true; }
         if (this.tabStopsTwips != null && this.tabStopsTwips.Count > 0) { return true; }
         if (this.numId != -1 || this.ilvl != -1) { return true; }
         if (this.jc.Length > 0) { return true; }
@@ -204,6 +220,10 @@ public class DocParaFormat {
         if (over.kinsoku != DocTriState.Inherit) { this.kinsoku = over.kinsoku; }
         if (over.wordWrap != DocTriState.Inherit) { this.wordWrap = over.wordWrap; }
         if (over.overflowPunct != DocTriState.Inherit) { this.overflowPunct = over.overflowPunct; }
+        if (over.autoSpaceDE != DocTriState.Inherit) { this.autoSpaceDE = over.autoSpaceDE; }
+        if (over.autoSpaceDN != DocTriState.Inherit) { this.autoSpaceDN = over.autoSpaceDN; }
+        if (over.snapToGrid != DocTriState.Inherit) { this.snapToGrid = over.snapToGrid; }
+        if (over.suppressAutoHyphens != DocTriState.Inherit) { this.suppressAutoHyphens = over.suppressAutoHyphens; }
         if (over.tabStopsTwips != null && over.tabStopsTwips.Count > 0) {
             this.tabStopsTwips = new List<int>();
             this.tabStopAligns = new List<string>();
@@ -264,6 +284,10 @@ public class DocParaFormat {
         f.kinsoku = this.kinsoku;
         f.wordWrap = this.wordWrap;
         f.overflowPunct = this.overflowPunct;
+        f.autoSpaceDE = this.autoSpaceDE;
+        f.autoSpaceDN = this.autoSpaceDN;
+        f.snapToGrid = this.snapToGrid;
+        f.suppressAutoHyphens = this.suppressAutoHyphens;
         if (this.tabStopsTwips != null) {
             f.tabStopsTwips = new List<int>();
             f.tabStopAligns = new List<string>();
@@ -373,6 +397,26 @@ public class DocParaFormat {
 
     public DocParaFormat SetOverflowPunct(bool on) {
         this.overflowPunct = on ? DocTriState.On : DocTriState.Off;
+        return this;
+    }
+
+    public DocParaFormat SetAutoSpaceDE(bool on) {
+        this.autoSpaceDE = on ? DocTriState.On : DocTriState.Off;
+        return this;
+    }
+
+    public DocParaFormat SetAutoSpaceDN(bool on) {
+        this.autoSpaceDN = on ? DocTriState.On : DocTriState.Off;
+        return this;
+    }
+
+    public DocParaFormat SetSnapToGrid(bool on) {
+        this.snapToGrid = on ? DocTriState.On : DocTriState.Off;
+        return this;
+    }
+
+    public DocParaFormat SetSuppressAutoHyphens(bool on) {
+        this.suppressAutoHyphens = on ? DocTriState.On : DocTriState.Off;
         return this;
     }
 }

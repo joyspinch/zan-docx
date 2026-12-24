@@ -99,6 +99,16 @@ public static class DocxRunFormatReader {
                 if (DocxXml.TryParseInt(n.AttrOr("val", ""), out pv)) {
                     f.positionHalfPt = pv;
                 }
+            } else if (ln == "em") {
+                string emv = n.AttrOr("val", "");
+                if (emv != null && emv.Length > 0) { f.emphasisMark = emv; }
+            } else if (ln == "lang") {
+                string lv = n.AttrOr("val", "");
+                string lea = n.AttrOr("eastAsia", "");
+                string lbi = n.AttrOr("bidi", "");
+                if (lv != null && lv.Length > 0) { f.lang = lv; }
+                if (lea != null && lea.Length > 0) { f.eastAsiaLang = lea; }
+                if (lbi != null && lbi.Length > 0) { f.bidiLang = lbi; }
             } else if (ln == "szCs" || ln == "bCs" || ln == "iCs") {
                 // 复杂脚本变体：忽略。
             } else if (reader != null) {

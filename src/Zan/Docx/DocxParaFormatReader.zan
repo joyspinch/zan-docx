@@ -36,6 +36,14 @@ internal static class DocxParaFormatReader {
                 f.wordWrap = DocxXml.TriOf(n.AttrOr("val", ""));
             } else if (ln == "overflowPunct") {
                 f.overflowPunct = DocxXml.TriOf(n.AttrOr("val", ""));
+            } else if (ln == "autoSpaceDE") {
+                f.autoSpaceDE = DocxXml.TriOf(n.AttrOr("val", ""));
+            } else if (ln == "autoSpaceDN") {
+                f.autoSpaceDN = DocxXml.TriOf(n.AttrOr("val", ""));
+            } else if (ln == "snapToGrid") {
+                f.snapToGrid = DocxXml.TriOf(n.AttrOr("val", ""));
+            } else if (ln == "suppressAutoHyphens") {
+                f.suppressAutoHyphens = DocxXml.TriOf(n.AttrOr("val", ""));
             } else if (ln == "tabs") {
                 List<XmlNode> tabKids = n.children;
                 int tc = tabKids != null ? tabKids.Count : 0;
