@@ -1079,6 +1079,11 @@ public partial class DocxWriter {
         if (this.RawEnabled() && t.tblPrPostJcXml != null && t.tblPrPostJcXml.Length > 0) {
             sb.Append(t.tblPrPostJcXml);
         }
+        if (t.indentTwips != 0) {
+            sb.Append("<w:tblInd w:w=\"");
+            sb.Append(t.indentTwips);
+            sb.Append("\" w:type=\"dxa\"/>");
+        }
         if (t.borders != null && t.borders.AnySet()) {
             DocxWriter.WriteBorderSetXml(sb, "tblBorders", t.borders, true);
         }
@@ -1179,8 +1184,9 @@ public partial class DocxWriter {
         bool hasBorders = cell.borders != null && cell.borders.AnySet();
         bool hasShd = !cell.shading.IsNone();
         bool hasVA = cell.vAlign != null && cell.vAlign != "";
+        bool hasTd = cell.textDirection != null && cell.textDirection != "";
         bool hasCellMar = cell.marginTop >= 0 || cell.marginBottom >= 0 || cell.marginLeft >= 0 || cell.marginRight >= 0;
-        bool needTcPr = cell.width != 0 || cell.widthPct > 0 || cell.span != 1 || cell.vMerge != DocVMerge.None || hasBorders || hasShd || hasVA || cell.marginsXml != "" || hasCellMar;
+        bool needTcPr = cell.width != 0 || cell.widthPct > 0 || cell.span != 1 || cell.vMerge != DocVMerge.None || hasBorders || hasShd || hasTd || hasVA || cell.marginsXml != "" || hasCellMar;
         if (needTcPr) {
             sb.Append("<w:tcPr>");
             if (cell.width != 0) {
@@ -1236,6 +1242,11 @@ public partial class DocxWriter {
                     sb.Append("\" w:type=\"dxa\"/>");
                 }
                 sb.Append("</w:tcMar>");
+            }
+            if (hasTd) {
+                sb.Append("<w:textDirection w:val=\"");
+                DocxWriter.AppendEscAttr(sb, cell.textDirection);
+                sb.Append("\"/>");
             }
             if (hasVA) {
                 sb.Append("<w:vAlign w:val=\"");

@@ -95,6 +95,8 @@ public class DocTable : DocBlock {
     public Argb shading;
     // 表格对齐（w:tblPr/w:jc/@w:val；""|"left"|"center"|"right"）。
     public string jc;
+    // 表格左缩进（w:tblPr/w:tblInd/@w:w，twip；0=未设置）。
+    public int indentTwips;
     // 表格样式引用（w:tblPr/w:tblStyle/@w:val；""=未设置）。
     public string styleId;
     // 表格条件样式掩码（w:tblPr/w:tblLook/@w:val，16 进制位掩码；-1=未设置）。
@@ -162,6 +164,7 @@ public class DocTable : DocBlock {
         this.borders = new DocBorderSet();
         this.shading = Argb.None();
         this.jc = "";
+        this.indentTwips = 0;
         this.styleId = "";
         this.tblLookMask = -1;
         this.cellMarginX = 0;

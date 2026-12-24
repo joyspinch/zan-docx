@@ -766,8 +766,16 @@ public partial class DocxReader {
             } else if (ln == "tblpPr" || ln == "tblOverlap"
                 || ln == "bidiVisual" || ln == "tblStyleRowBandSize" || ln == "tblStyleColBandSize") {
                 t.tblPrPreWXml = t.tblPrPreWXml + DocxReader.RawXml(n);
-            } else if (ln == "tblCellSpacing" || ln == "tblInd") {
+            } else if (ln == "tblCellSpacing") {
                 t.tblPrPostJcXml = t.tblPrPostJcXml + DocxReader.RawXml(n);
+            } else if (ln == "tblInd") {
+                string indType = n.AttrOr("type", "dxa");
+                int indW = 0;
+                if ((indType == "" || indType == "dxa") && DocxXml.TryParseInt(n.AttrOr("w", ""), out indW)) {
+                    if (indW >= -31680 && indW <= 31680) { t.indentTwips = indW; }
+                } else if (indType != "nil" && indType != "auto") {
+                    t.tblPrPostJcXml = t.tblPrPostJcXml + DocxReader.RawXml(n);
+                }
             } else if (ln == "tblLayout") {
                 t.tblPrPostShdXml = t.tblPrPostShdXml + DocxReader.RawXml(n);
             } else if (ln == "tblLook") {
@@ -983,6 +991,9 @@ public partial class DocxReader {
                     if (edge.LocalName() == "left" || edge.LocalName() == "start") { cell.marginLeft = value; }
                     if (edge.LocalName() == "right" || edge.LocalName() == "end") { cell.marginRight = value; }
                 }
+            } else if (ln == "textDirection") {
+                string td = n.AttrOr("val", "");
+                if (td.Length > 0) { cell.textDirection = td; }
             } else if (ln == "vAlign") {
                 string va = n.AttrOr("val", "");
                 if (va == "top" || va == "center" || va == "bottom") { cell.vAlign = va; }

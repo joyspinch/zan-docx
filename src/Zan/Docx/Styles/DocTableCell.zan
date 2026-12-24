@@ -20,6 +20,8 @@ public class DocTableCell {
     public DocBorderSet borders;
     // 垂直对齐（w:tcPr/w:vAlign/@w:val；""|"top"|"center"|"bottom"）。
     public string vAlign;
+    // 单元格文字方向（w:tcPr/w:textDirection/@w:val；""|"lrTb"|"tbRl"|"btLr"|"lrTbV"|"tbRlV"|"tbLrV"）。
+    public string textDirection;
 
     // -1 inherits tblCellMar. Preserve extension attributes on round trip.
     public int marginTop = -1;
@@ -45,6 +47,7 @@ public class DocTableCell {
         this.shading = Argb.None();
         this.borders = new DocBorderSet();
         this.vAlign = "";
+        this.textDirection = "";
     }
 
     // 追加一个文本段落（返回段落供继续设格式/加 run）。
