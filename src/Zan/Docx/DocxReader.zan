@@ -573,14 +573,22 @@ public partial class DocxReader {
 
     private static string RunInstrText(XmlNode rNode) {
         if (rNode == null || rNode.children == null) { return ""; }
-        string res = "";
+        StringBuilder sb = null;
+        string single = null;
         for (int i = 0; i < rNode.children.Count; i = i + 1) {
             XmlNode c = rNode.children[i];
             if (c.kind == 0 && c.LocalName() == "instrText") {
-                res = res + c.InnerText();
+                string t = c.InnerText();
+                if (single == null && sb == null) {
+                    single = t;
+                } else {
+                    if (sb == null) { sb = new StringBuilder(64); sb.Append(single); }
+                    sb.Append(t);
+                }
             }
         }
-        return res;
+        if (sb != null) { return sb.ToString(); }
+        return single != null ? single : "";
     }
 
     // 尝试从 kids[startIdx] 起消费单个简单域（<w:fldChar begin> .. <w:fldChar end>）。
