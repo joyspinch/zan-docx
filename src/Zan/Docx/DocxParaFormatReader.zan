@@ -61,8 +61,12 @@ internal static class DocxParaFormatReader {
                 int v = 0;
                 string t = n.AttrOr("before", "");
                 if (DocxXml.TryParseInt(t, out v)) { f.before = v; f.beforeSpecified = true; }
+                t = n.AttrOr("beforeLines", "");
+                if (DocxXml.TryParseInt(t, out v)) { f.beforeLines = v; f.beforeSpecified = true; }
                 t = n.AttrOr("after", "");
                 if (DocxXml.TryParseInt(t, out v)) { f.after = v; f.afterSpecified = true; }
+                t = n.AttrOr("afterLines", "");
+                if (DocxXml.TryParseInt(t, out v)) { f.afterLines = v; f.afterSpecified = true; }
                 t = n.AttrOr("line", "");
                 if (DocxXml.TryParseInt(t, out v)) { f.line = v; }
                 string rule = n.AttrOr("lineRule", "");
@@ -72,13 +76,23 @@ internal static class DocxParaFormatReader {
                 string t = n.AttrOr("left", "");
                 if (t.Length == 0) { t = n.AttrOr("start", ""); }
                 if (DocxXml.TryParseInt(t, out v)) { f.indLeft = v; }
+                t = n.AttrOr("leftChars", "");
+                if (t.Length == 0) { t = n.AttrOr("startChars", ""); }
+                if (DocxXml.TryParseInt(t, out v)) { f.indLeftChars = v; }
                 t = n.AttrOr("right", "");
                 if (t.Length == 0) { t = n.AttrOr("end", ""); }
                 if (DocxXml.TryParseInt(t, out v)) { f.indRight = v; }
+                t = n.AttrOr("rightChars", "");
+                if (t.Length == 0) { t = n.AttrOr("endChars", ""); }
+                if (DocxXml.TryParseInt(t, out v)) { f.indRightChars = v; }
                 t = n.AttrOr("firstLine", "");
                 if (DocxXml.TryParseInt(t, out v)) { f.firstLine = v; }
+                t = n.AttrOr("firstLineChars", "");
+                if (DocxXml.TryParseInt(t, out v)) { f.firstLineChars = v; }
                 t = n.AttrOr("hanging", "");
                 if (DocxXml.TryParseInt(t, out v)) { f.hanging = v; }
+                t = n.AttrOr("hangingChars", "");
+                if (DocxXml.TryParseInt(t, out v)) { f.hangingChars = v; }
             } else if (ln == "pBdr") {
                 if (f.borders == null) { f.borders = new DocBorderSet(); }
                 DocxReader.ParseBorderSet(n, f.borders);

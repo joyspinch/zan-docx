@@ -1148,20 +1148,30 @@ public partial class DocxWriter {
         if (!f.shading.IsNone()) {
             sb.Append("<w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"" + DocxWriter.RgbHex(f.shading) + "\"/>");
         }
-        if (f.beforeSpecified || f.before != 0 || f.afterSpecified || f.after != 0 || f.line != 0 || f.lineRule.Length > 0) {
+        if (f.beforeSpecified || f.before != 0 || f.beforeLines > 0 || f.afterSpecified || f.after != 0 || f.afterLines > 0 || f.line != 0 || f.lineRule.Length > 0) {
             sb.Append("<w:spacing");
             if (f.beforeSpecified || f.before != 0) { sb.Append(" w:before=\"" + f.before.ToString() + "\""); }
+            if (f.beforeLines > 0) { sb.Append(" w:beforeLines=\"" + f.beforeLines.ToString() + "\""); }
             if (f.afterSpecified || f.after != 0) { sb.Append(" w:after=\"" + f.after.ToString() + "\""); }
+            if (f.afterLines > 0) { sb.Append(" w:afterLines=\"" + f.afterLines.ToString() + "\""); }
             if (f.line != 0) { sb.Append(" w:line=\"" + f.line.ToString() + "\""); }
             if (f.lineRule.Length > 0) { sb.Append(" w:lineRule=\"" + DocxWriter.EscAttrV(f.lineRule) + "\""); }
             sb.Append("/>");
         }
-        if (f.indLeft != 0 || f.indRight != 0 || f.hanging != 0 || (f.firstLine != 0 && f.hanging == 0)) {
+        if (f.indLeft != 0 || f.indLeftChars != 0 || f.indRight != 0 || f.indRightChars != 0
+            || f.hanging != 0 || f.hangingChars != 0 || f.firstLine != 0 || f.firstLineChars != 0) {
             sb.Append("<w:ind");
             if (f.indLeft != 0) { sb.Append(" w:left=\"" + f.indLeft.ToString() + "\""); }
+            if (f.indLeftChars != 0) { sb.Append(" w:leftChars=\"" + f.indLeftChars.ToString() + "\""); }
             if (f.indRight != 0) { sb.Append(" w:right=\"" + f.indRight.ToString() + "\""); }
-            if (f.hanging != 0) { sb.Append(" w:hanging=\"" + f.hanging.ToString() + "\""); }
-            else if (f.firstLine != 0) { sb.Append(" w:firstLine=\"" + f.firstLine.ToString() + "\""); }
+            if (f.indRightChars != 0) { sb.Append(" w:rightChars=\"" + f.indRightChars.ToString() + "\""); }
+            if (f.hanging != 0 || f.hangingChars != 0) {
+                if (f.hanging != 0) { sb.Append(" w:hanging=\"" + f.hanging.ToString() + "\""); }
+                if (f.hangingChars != 0) { sb.Append(" w:hangingChars=\"" + f.hangingChars.ToString() + "\""); }
+            } else {
+                if (f.firstLine != 0) { sb.Append(" w:firstLine=\"" + f.firstLine.ToString() + "\""); }
+                if (f.firstLineChars != 0) { sb.Append(" w:firstLineChars=\"" + f.firstLineChars.ToString() + "\""); }
+            }
             sb.Append("/>");
         }
         if (f.jc.Length > 0) {

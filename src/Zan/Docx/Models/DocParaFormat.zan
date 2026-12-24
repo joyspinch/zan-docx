@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Zan.Office.Core;
 
@@ -36,21 +37,33 @@ public class DocParaFormat {
     // 段前距（w:spacing w:before，twip）。
     public int before;
     public bool beforeSpecified;
+    // 段前距（w:spacing w:beforeLines，百分之一行；0=未设置；非 0 时优先于 before）。
+    public int beforeLines;
     // 段后距（w:spacing w:after，twip）。
     public int after;
     public bool afterSpecified;
+    // 段后距（w:spacing w:afterLines，百分之一行；0=未设置；非 0 时优先于 after）。
+    public int afterLines;
     // 行距（w:spacing w:line，240 份单位；0=未设置。240=单倍、480=双倍）。
     public int line;
     // 行距规则（w:spacing w:lineRule 原样："auto"/"exact"/"atLeast"；""=未设置）。
     public string lineRule;
     // 左缩进（w:ind w:left（含 start 别名），twip；0=未设置；可为负=悬挂出界）。
     public int indLeft;
+    // 左缩进字符数（w:ind w:leftChars / startChars，百分之一字符；0=未设置；非 0 时优先于 indLeft）。
+    public int indLeftChars;
     // 右缩进（w:ind w:right（含 end 别名），twip；0=未设置）。
     public int indRight;
+    // 右缩进字符数（w:ind w:rightChars / endChars，百分之一字符；0=未设置；非 0 时优先于 indRight）。
+    public int indRightChars;
     // 首行缩进（w:ind w:firstLine，twip；0=未设置；与 hanging 互斥）。
     public int firstLine;
+    // 首行缩进字符数（w:ind w:firstLineChars，百分之一字符，如 200=2 字符；0=未设置）。
+    public int firstLineChars;
     // 悬挂缩进（w:ind w:hanging，twip；0=未设置；与 firstLine 互斥）。
     public int hanging;
+    // 悬挂缩进字符数（w:ind w:hangingChars，百分之一字符；0=未设置）。
+    public int hangingChars;
     // 段内分节属性（w:pPr/w:sectPr；null=无分节；非 null 表示本段结束前一个节并在段后切节）。
     public DocPageSetup sectPr;
     // 段落底纹填充色（w:pPr/w:shd/@w:fill；None=未设置）。
@@ -73,13 +86,19 @@ public class DocParaFormat {
         this.ilvl = -1;
         this.jc = "";
         this.before = 0;
+        this.beforeLines = 0;
         this.after = 0;
+        this.afterLines = 0;
         this.line = 0;
         this.lineRule = "";
         this.indLeft = 0;
+        this.indLeftChars = 0;
         this.indRight = 0;
+        this.indRightChars = 0;
         this.firstLine = 0;
+        this.firstLineChars = 0;
         this.hanging = 0;
+        this.hangingChars = 0;
         this.sectPr = null;
         this.shading = Argb.None();
         this.borders = null;
@@ -133,14 +152,14 @@ public class DocParaFormat {
         if (this.tabStopsTwips != null && this.tabStopsTwips.Count > 0) { return true; }
         if (this.numId != -1 || this.ilvl != -1) { return true; }
         if (this.jc.Length > 0) { return true; }
-        if (this.beforeSpecified || this.before != 0) { return true; }
-        if (this.afterSpecified || this.after != 0) { return true; }
+        if (this.beforeSpecified || this.before != 0 || this.beforeLines != 0) { return true; }
+        if (this.afterSpecified || this.after != 0 || this.afterLines != 0) { return true; }
         if (this.line != 0) { return true; }
         if (this.lineRule.Length > 0) { return true; }
-        if (this.indLeft != 0) { return true; }
-        if (this.indRight != 0) { return true; }
-        if (this.firstLine != 0) { return true; }
-        if (this.hanging != 0) { return true; }
+        if (this.indLeft != 0 || this.indLeftChars != 0) { return true; }
+        if (this.indRight != 0 || this.indRightChars != 0) { return true; }
+        if (this.firstLine != 0 || this.firstLineChars != 0) { return true; }
+        if (this.hanging != 0 || this.hangingChars != 0) { return true; }
         if (this.sectPr != null) { return true; }
         if (!this.shading.IsNone()) { return true; }
         if (this.borders != null && this.borders.AnySet()) { return true; }
@@ -170,13 +189,19 @@ public class DocParaFormat {
         if (over.ilvl != -1) { this.ilvl = over.ilvl; }
         if (over.jc.Length > 0) { this.jc = over.jc; }
         if (over.beforeSpecified || over.before != 0) { this.before = over.before; this.beforeSpecified = true; }
+        if (over.beforeLines != 0) { this.beforeLines = over.beforeLines; this.beforeSpecified = true; }
         if (over.afterSpecified || over.after != 0) { this.after = over.after; this.afterSpecified = true; }
+        if (over.afterLines != 0) { this.afterLines = over.afterLines; this.afterSpecified = true; }
         if (over.line != 0) { this.line = over.line; }
         if (over.lineRule.Length > 0) { this.lineRule = over.lineRule; }
         if (over.indLeft != 0) { this.indLeft = over.indLeft; }
+        if (over.indLeftChars != 0) { this.indLeftChars = over.indLeftChars; }
         if (over.indRight != 0) { this.indRight = over.indRight; }
-        if (over.firstLine != 0) { this.firstLine = over.firstLine; this.hanging = 0; }
-        if (over.hanging != 0) { this.hanging = over.hanging; this.firstLine = 0; }
+        if (over.indRightChars != 0) { this.indRightChars = over.indRightChars; }
+        if (over.firstLine != 0) { this.firstLine = over.firstLine; this.hanging = 0; this.hangingChars = 0; }
+        if (over.firstLineChars != 0) { this.firstLineChars = over.firstLineChars; this.hanging = 0; this.hangingChars = 0; }
+        if (over.hanging != 0) { this.hanging = over.hanging; this.firstLine = 0; this.firstLineChars = 0; }
+        if (over.hangingChars != 0) { this.hangingChars = over.hangingChars; this.firstLine = 0; this.firstLineChars = 0; }
         if (over.sectPr != null) { this.sectPr = over.sectPr.Clone(); }
         if (!over.shading.IsNone()) { this.shading = over.shading; }
         if (over.borders != null && over.borders.AnySet()) {
@@ -219,18 +244,74 @@ public class DocParaFormat {
         f.jc = this.jc;
         f.before = this.before;
         f.beforeSpecified = this.beforeSpecified;
+        f.beforeLines = this.beforeLines;
         f.after = this.after;
         f.afterSpecified = this.afterSpecified;
+        f.afterLines = this.afterLines;
         f.line = this.line;
         f.lineRule = this.lineRule;
         f.indLeft = this.indLeft;
+        f.indLeftChars = this.indLeftChars;
         f.indRight = this.indRight;
+        f.indRightChars = this.indRightChars;
         f.firstLine = this.firstLine;
+        f.firstLineChars = this.firstLineChars;
         f.hanging = this.hanging;
+        f.hangingChars = this.hangingChars;
         f.sectPr = this.sectPr != null ? this.sectPr.Clone() : null;
         f.shading = this.shading;
         f.borders = this.borders != null ? this.borders.Clone() : null;
         f.markRunFormat = this.markRunFormat != null ? this.markRunFormat.Clone() : null;
         return f;
+    }
+
+    // OOXML CJK 字符单位缩进（百分之一字符）优先于 twip 缩进；1 字符 = fontPt 磅 = fontPt * 20 twip。
+    public int EffectiveLeftTwips(double fontPt) {
+        if (this.indLeftChars != 0) {
+            double pt = fontPt > 0.0 ? fontPt : 10.5;
+            return (int)Math.Round(this.indLeftChars * pt * 0.2);
+        }
+        return this.indLeft;
+    }
+
+    public int EffectiveRightTwips(double fontPt) {
+        if (this.indRightChars != 0) {
+            double pt = fontPt > 0.0 ? fontPt : 10.5;
+            return (int)Math.Round(this.indRightChars * pt * 0.2);
+        }
+        return this.indRight;
+    }
+
+    public int EffectiveFirstLineTwips(double fontPt) {
+        if (this.firstLineChars != 0) {
+            double pt = fontPt > 0.0 ? fontPt : 10.5;
+            return (int)Math.Round(this.firstLineChars * pt * 0.2);
+        }
+        return this.firstLine;
+    }
+
+    public int EffectiveHangingTwips(double fontPt) {
+        if (this.hangingChars != 0) {
+            double pt = fontPt > 0.0 ? fontPt : 10.5;
+            return (int)Math.Round(this.hangingChars * pt * 0.2);
+        }
+        return this.hanging;
+    }
+
+    // OOXML 行单位段距（百分之一行）优先于 twip 段距；1 行 = lineHeightPt 磅 = lineHeightPt * 20 twip。
+    public int EffectiveBeforeTwips(double lineHeightPt) {
+        if (this.beforeLines > 0) {
+            double lh = lineHeightPt > 0.0 ? lineHeightPt : 12.6;
+            return (int)Math.Round(this.beforeLines * lh * 0.2);
+        }
+        return this.before;
+    }
+
+    public int EffectiveAfterTwips(double lineHeightPt) {
+        if (this.afterLines > 0) {
+            double lh = lineHeightPt > 0.0 ? lineHeightPt : 12.6;
+            return (int)Math.Round(this.afterLines * lh * 0.2);
+        }
+        return this.after;
     }
 }
