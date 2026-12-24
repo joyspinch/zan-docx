@@ -68,6 +68,11 @@ public static class DocxRunFormatReader {
                 if (DocxXml.TryParseInt(n.AttrOr("val", ""), out spv)) {
                     f.charSpacingTwips = spv;
                 }
+            } else if (ln == "position") {
+                int pv = 0;
+                if (DocxXml.TryParseInt(n.AttrOr("val", ""), out pv)) {
+                    f.positionHalfPt = pv;
+                }
             } else if (ln == "szCs" || ln == "bCs" || ln == "iCs") {
                 // 复杂脚本变体：忽略。
             } else if (reader != null) {

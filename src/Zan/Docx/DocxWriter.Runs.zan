@@ -865,6 +865,11 @@ public partial class DocxWriter {
         if (f.charSpacingTwips != 0) {
             sb.Append("<w:spacing w:val=\"").Append(f.charSpacingTwips).Append("\"/>");
         }
+        if (f.positionHalfPt != 0) {
+            sb.Append("<w:position w:val=\"");
+            sb.Append(f.positionHalfPt);
+            sb.Append("\"/>");
+        }
         if (f.szHalf != 0) {
             sb.Append("<w:sz w:val=\"").Append(f.szHalf).Append("\"/>");
         }
@@ -981,6 +986,9 @@ public partial class DocxWriter {
                 if (f.firstLineChars != 0) { sb.Append(" w:firstLineChars=\"" + f.firstLineChars.ToString() + "\""); }
             }
             sb.Append("/>");
+        }
+        if (f.contextualSpacing != DocTriState.Inherit) {
+            DocxWriter.AppendTriXml(sb, "contextualSpacing", f.contextualSpacing);
         }
         if (f.jc.Length > 0) {
             sb.Append("<w:jc w:val=\"");

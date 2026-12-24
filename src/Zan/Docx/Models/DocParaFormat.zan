@@ -21,6 +21,8 @@ public class DocParaFormat {
     public DocTriState keepLines;
     // 孤行/寡行控制（w:widowControl，三态）。
     public DocTriState widowControl;
+    // 同样式相邻段落忽略段距（w:contextualSpacing，三态）。
+    public DocTriState contextualSpacing;
     // 自定义制表位列表（w:tabs/w:tab/@w:pos，twip，升序；null=未设置）。
     public List<int> tabStopsTwips;
     // 与 tabStopsTwips 等长：对齐方式（"left"/"center"/"right"/"decimal"/"bar"）与引导符（""/"dot"/"hyphen"/"underscore"/"middleDot"/"heavy"）。
@@ -81,6 +83,7 @@ public class DocParaFormat {
         this.keepNext = DocTriState.Inherit;
         this.keepLines = DocTriState.Inherit;
         this.widowControl = DocTriState.Inherit;
+        this.contextualSpacing = DocTriState.Inherit;
         this.tabStopsTwips = null;
         this.tabStopAligns = null;
         this.tabStopLeaders = null;
@@ -152,6 +155,7 @@ public class DocParaFormat {
         if (this.keepNext != DocTriState.Inherit) { return true; }
         if (this.keepLines != DocTriState.Inherit) { return true; }
         if (this.widowControl != DocTriState.Inherit) { return true; }
+        if (this.contextualSpacing != DocTriState.Inherit) { return true; }
         if (this.tabStopsTwips != null && this.tabStopsTwips.Count > 0) { return true; }
         if (this.numId != -1 || this.ilvl != -1) { return true; }
         if (this.jc.Length > 0) { return true; }
@@ -179,6 +183,7 @@ public class DocParaFormat {
         if (over.keepNext != DocTriState.Inherit) { this.keepNext = over.keepNext; }
         if (over.keepLines != DocTriState.Inherit) { this.keepLines = over.keepLines; }
         if (over.widowControl != DocTriState.Inherit) { this.widowControl = over.widowControl; }
+        if (over.contextualSpacing != DocTriState.Inherit) { this.contextualSpacing = over.contextualSpacing; }
         if (over.tabStopsTwips != null && over.tabStopsTwips.Count > 0) {
             this.tabStopsTwips = new List<int>();
             this.tabStopAligns = new List<string>();
@@ -234,6 +239,7 @@ public class DocParaFormat {
         f.keepNext = this.keepNext;
         f.keepLines = this.keepLines;
         f.widowControl = this.widowControl;
+        f.contextualSpacing = this.contextualSpacing;
         if (this.tabStopsTwips != null) {
             f.tabStopsTwips = new List<int>();
             f.tabStopAligns = new List<string>();
@@ -319,5 +325,10 @@ public class DocParaFormat {
             return (int)Math.Round(this.afterLines * lh * 0.2);
         }
         return this.after;
+    }
+
+    public DocParaFormat SetContextualSpacing(bool on) {
+        this.contextualSpacing = on ? DocTriState.On : DocTriState.Off;
+        return this;
     }
 }
