@@ -1,3 +1,4 @@
 docx_ooxml_crypto=ok
 docx_md_rtf=ok
+docx_parity_features=ok
 failures=0

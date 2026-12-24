@@ -141,9 +141,141 @@ public class Program {
         Console.WriteLine("docx_md_rtf=ok");
     }
 
+    private static void TestParityWaveFeaturesRoundtrip() {
+        DocDocument doc = new DocDocument();
+        doc.page.headerDist = 540;
+        doc.page.footerDist = 600;
+        doc.page.gutter = 360;
+
+        DocStyle pStyle = new DocStyle(DocStyleKind.Paragraph, "CapsHeading");
+        pStyle.name = "Caps Heading";
+        pStyle.runFormat.SetCaps(true);
+        doc.styles.Add(pStyle);
+
+        DocStyle cStyle = new DocStyle(DocStyleKind.Character, "StrikeMuted");
+        cStyle.name = "Strike Muted";
+        cStyle.runFormat.SetSmallCaps(true).SetDoubleStrike(true);
+        doc.styles.Add(cStyle);
+
+        DocStyle tStyle = new DocStyle(DocStyleKind.Table, "GridCond");
+        tStyle.name = "Grid Cond";
+        tStyle.tblCondStyles = new Dictionary<string, DocTableCondStyle>();
+        DocTableCondStyle hdrCond = new DocTableCondStyle();
+        hdrCond.shading = Argb.FromRgb(25, 55, 115);
+        hdrCond.runFormat.bold = DocTriState.On;
+        tStyle.tblCondStyles.Add("firstRow", hdrCond);
+        DocTableCondStyle bandCond = new DocTableCondStyle();
+        bandCond.shading = Argb.FromRgb(240, 244, 248);
+        tStyle.tblCondStyles.Add("band1Horz", bandCond);
+        doc.styles.Add(tStyle);
+
+        DocParagraph p1 = new DocParagraph();
+        p1.paraFormat.styleId = "CapsHeading";
+        p1.paraFormat.outlineLvl = 1;
+        p1.paraFormat.beforeLines = 100;
+        p1.paraFormat.afterLines = 150;
+        p1.paraFormat.indLeftChars = 200;
+        p1.paraFormat.indRightChars = 100;
+        p1.paraFormat.firstLineChars = 200;
+        p1.paraFormat.AddTabStop(2880, "right", "dot");
+        DocRunFormat markFmt = new DocRunFormat();
+        markFmt.szHalf = 28;
+        markFmt.bold = DocTriState.On;
+        p1.paraFormat.markRunFormat = markFmt;
+
+        DocRunFormat rInherited = new DocRunFormat();
+        p1.AddRunWith("section\tleader ", rInherited);
+
+        DocRunFormat rChar = new DocRunFormat();
+        rChar.rStyle = "StrikeMuted";
+        p1.AddRunWith("subtag ", rChar);
+
+        DocRunFormat rDirect = new DocRunFormat().SetCaps(true).SetSmallCaps(false).SetDoubleStrike(true).SetVanish(true);
+        p1.AddRunWith("hidden_token", rDirect);
+        doc.AddParagraph(p1);
+
+        Check(p1.paraFormat.EffectiveLeftTwips(12.0) == 480 && p1.paraFormat.EffectiveRightTwips(12.0) == 240, "char indents to twips");
+        Check(p1.paraFormat.EffectiveFirstLineTwips(12.0) == 480, "firstLineChars to twips");
+        Check(p1.paraFormat.EffectiveBeforeTwips(14.0) == 280 && p1.paraFormat.EffectiveAfterTwips(14.0) == 420, "line spacing to twips");
+
+        DocTable tbl = doc.AddTable(2400, 3600);
+        tbl.styleId = "GridCond";
+        tbl.tblLookMask = 0x04A0;
+        tbl.indentTwips = 480;
+        tbl.cellMarginX = 120;
+        tbl.cellMarginRight = 240;
+
+        DocTableRow r0 = tbl.AddRow();
+        DocTableCell c00 = r0.AddCell();
+        c00.widthPct = 2000;
+        c00.marginLeft = 180;
+        c00.marginRight = 300;
+        c00.textDirection = "tbRl";
+        c00.noWrap = true;
+        ((DocParagraph)c00.blocks[0]).AddRun("竖排表头");
+        DocTableCell c01 = r0.AddCell();
+        c01.widthPct = 3000;
+        ((DocParagraph)c01.blocks[0]).AddRun("列二");
+
+        DocTableRow r1 = tbl.AddRow();
+        DocTableCell c10 = r1.AddCell();
+        ((DocParagraph)c10.blocks[0]).AddRun("条带行");
+        DocTableCell c11 = r1.AddCell();
+        ((DocParagraph)c11.blocks[0]).AddRun("数值");
+
+        DocBorderSet effB;
+        Argb effShd;
+        DocRunFormat effRf;
+        DocStyles.EffectiveTableCellStyle(doc.styles, tbl, 0, 2, 0, 2, out effB, out effShd, out effRf);
+        Check(effShd.R() == 25 && effRf.bold == DocTriState.On, "table cond firstRow style");
+        DocStyles.EffectiveTableCellStyle(doc.styles, tbl, 1, 2, 0, 2, out effB, out effShd, out effRf);
+        Check(effShd.R() == 240 && effShd.G() == 244, "table cond band1Horz style");
+
+        DocxWriter writer = new DocxWriter();
+        byte[] raw = writer.Save(doc);
+        if (raw == null) { Check(false, "parity docx raw null"); return; }
+
+        DocxReader reader = new DocxReader();
+        DocDocument loaded = reader.Load(raw);
+        if (loaded == null) { Check(false, "parity docx loaded null"); return; }
+        Check(loaded.page.headerDist == 540 && loaded.page.footerDist == 600 && loaded.page.gutter == 360, "pgMar header/footer/gutter roundtrip");
+
+        DocBlock b0 = loaded.BlockAt(0);
+        if (b0 == null || !(b0 is DocParagraph)) { Check(false, "parity b0"); return; }
+        DocParagraph lp1 = (DocParagraph)b0;
+        Check(lp1.paraFormat.outlineLvl == 1, "outlineLvl roundtrip");
+        Check(lp1.paraFormat.beforeLines == 100 && lp1.paraFormat.afterLines == 150, "beforeLines/afterLines roundtrip");
+        Check(lp1.paraFormat.indLeftChars == 200 && lp1.paraFormat.indRightChars == 100 && lp1.paraFormat.firstLineChars == 200, "indChars roundtrip");
+        Check(lp1.paraFormat.TabStopAlignAt(0) == "right" && lp1.paraFormat.TabStopLeaderAt(0) == "dot", "tabStop align/leader roundtrip");
+        Check(lp1.paraFormat.markRunFormat != null && lp1.paraFormat.markRunFormat.szHalf == 28 && lp1.paraFormat.markRunFormat.bold == DocTriState.On, "markRunFormat roundtrip");
+
+        DocRunFormat eff0 = DocStyles.EffectiveRun(loaded.styles, lp1.paraFormat.styleId, lp1.runs[0].runFormat);
+        Check(eff0.caps == DocTriState.On, "style-inherited w:caps");
+        DocRunFormat eff1 = DocStyles.EffectiveRun(loaded.styles, lp1.paraFormat.styleId, lp1.runs[1].runFormat);
+        Check(eff1.smallCaps == DocTriState.On && eff1.dstrike == DocTriState.On, "char-style-inherited smallCaps+dstrike");
+        Check(lp1.runs[2].runFormat.caps == DocTriState.On && lp1.runs[2].runFormat.smallCaps == DocTriState.Off
+            && lp1.runs[2].runFormat.dstrike == DocTriState.On && lp1.runs[2].runFormat.vanish == DocTriState.On, "direct caps/dstrike/vanish roundtrip");
+
+        DocBlock b1 = loaded.BlockAt(1);
+        if (b1 == null || !(b1 is DocTable)) { Check(false, "parity b1"); return; }
+        DocTable ltbl = (DocTable)b1;
+        Check(ltbl.indentTwips == 480 && ltbl.cellMarginX == 120 && ltbl.cellMarginRight == 240, "tblInd + tblCellMar right roundtrip");
+        Check(ltbl.styleId == "GridCond" && ltbl.tblLookMask == 0x04A0, "tblStyle + tblLook roundtrip");
+        DocTableCell lc00 = ltbl.rows[0].cells[0];
+        DocTableCell lc01 = ltbl.rows[0].cells[1];
+        Check(lc00.widthPct == 2000 && lc00.marginLeft == 180 && lc00.marginRight == 300, "tcW pct + tcMar left/right roundtrip");
+        Check(lc00.textDirection == "tbRl" && lc00.noWrap && !lc01.noWrap, "textDirection + noWrap roundtrip");
+        Check(ltbl.EffectiveCellLeftTwips(lc00) == 180 && ltbl.EffectiveCellRightTwips(lc00) == 300
+            && ltbl.EffectiveCellRightTwips(lc01) == 240, "EffectiveCellLeft/RightTwips");
+        DocStyles.EffectiveTableCellStyle(loaded.styles, ltbl, 0, 2, 0, 2, out effB, out effShd, out effRf);
+        Check(effShd.R() == 25 && effRf.bold == DocTriState.On, "reloaded tblCondStyles firstRow");
+        Console.WriteLine("docx_parity_features=ok");
+    }
+
     public static void Main() {
         TestOoxmlAndEncryptedRoundtrip();
         TestMarkdownAndRtfRoundtrip();
+        TestParityWaveFeaturesRoundtrip();
         Console.WriteLine("failures=" + Convert.ToString(failures));
     }
 }
