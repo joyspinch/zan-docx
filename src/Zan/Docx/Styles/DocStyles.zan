@@ -124,9 +124,8 @@ public static class DocStyles {
             if (st.tblCondStyles == null) { continue; }
             for (int ci = 0; ci < conds.Count; ci = ci + 1) {
                 string key = conds[ci];
-                if (!st.tblCondStyles.ContainsKey(key)) { continue; }
-                DocTableCondStyle cs = st.tblCondStyles[key];
-                if (cs == null) { continue; }
+                DocTableCondStyle cs = null;
+                if (!st.tblCondStyles.TryGetValue(key, out cs) || cs == null) { continue; }
                 if (cs.borders != null && cs.borders.AnySet()) { outBorders.ApplyOver(cs.borders); }
                 if (!cs.shading.IsNone()) { outShading = cs.shading; }
                 if (cs.runFormat != null && cs.runFormat.HasAny()) { outRun.ApplyOver(cs.runFormat); }

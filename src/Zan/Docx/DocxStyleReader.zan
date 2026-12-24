@@ -108,7 +108,8 @@ internal class DocxStyleReader {
                 string ctype = n.AttrOr("type", "");
                 if (ctype.Length > 0) {
                     if (s.tblCondStyles == null) { s.tblCondStyles = new Dictionary<string, DocTableCondStyle>(); }
-                    DocTableCondStyle cs = s.tblCondStyles.ContainsKey(ctype) ? s.tblCondStyles[ctype] : new DocTableCondStyle();
+                    DocTableCondStyle cs = null;
+                    if (!s.tblCondStyles.TryGetValue(ctype, out cs)) { cs = new DocTableCondStyle(); }
                     XmlNode crPr = n.Element("rPr");
                     if (crPr != null) { DocxRunFormatReader.Read(crPr, cs.runFormat, this.host); }
                     XmlNode cpPr = n.Element("pPr");
