@@ -101,9 +101,24 @@ public class DocTable : DocBlock {
     public int tblLookMask;
     // 默认单元格水平/垂直内边距（twip；默认上下为 0）。
     public int cellMarginX;
+    public int cellMarginRight;
     public int cellMarginY;
     // -1 表示下边距跟随上边距，兼容只指定 cellMarginY 的构造方。
     public int cellMarginBottom;
+
+    public int RightTwips() {
+        return this.cellMarginRight < 0 ? this.cellMarginX : this.cellMarginRight;
+    }
+
+    public int EffectiveCellLeftTwips(DocTableCell cell) {
+        if (cell != null && cell.marginLeft >= 0) { return cell.marginLeft; }
+        return this.cellMarginX;
+    }
+
+    public int EffectiveCellRightTwips(DocTableCell cell) {
+        if (cell != null && cell.marginRight >= 0) { return cell.marginRight; }
+        return this.RightTwips();
+    }
 
     public int BottomTwips() {
         return this.cellMarginBottom < 0 ? this.cellMarginY : this.cellMarginBottom;
@@ -150,6 +165,7 @@ public class DocTable : DocBlock {
         this.styleId = "";
         this.tblLookMask = -1;
         this.cellMarginX = 0;
+        this.cellMarginRight = -1;
         this.cellMarginY = 0;
         this.cellMarginBottom = -1;
         this.tblPrPreWXml = "";
@@ -179,6 +195,7 @@ public class DocTable : DocBlock {
     // 应用商业级表格样式预设：0=商务蓝表头+斑马纹（无竖线），1=简约三线表，2=现代深灰网格。
     public void ApplyCommercialStyle(int preset) {
         this.cellMarginX = 140;
+        this.cellMarginRight = -1;
         this.cellMarginY = 90;
         this.cellMarginBottom = -1;
         this.borders = new DocBorderSet();

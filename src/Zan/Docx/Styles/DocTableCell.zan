@@ -21,14 +21,18 @@ public class DocTableCell {
     // 垂直对齐（w:tcPr/w:vAlign/@w:val；""|"top"|"center"|"bottom"）。
     public string vAlign;
 
-    // -1 inherits tblCellMar. Preserve horizontal and extension attributes on round trip.
+    // -1 inherits tblCellMar. Preserve extension attributes on round trip.
     public int marginTop = -1;
     public int marginBottom = -1;
+    public int marginLeft = -1;
+    public int marginRight = -1;
     public string marginsXml = "";
 
     public void CopyMargins(DocTableCell source) {
         this.marginTop = source.marginTop;
         this.marginBottom = source.marginBottom;
+        this.marginLeft = source.marginLeft;
+        this.marginRight = source.marginRight;
         this.marginsXml = source.marginsXml;
     }
 

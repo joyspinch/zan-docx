@@ -742,6 +742,12 @@ public partial class DocxReader {
                     int w = 0;
                     if (DocxXml.TryParseInt(leftM.AttrOr("w", ""), out w) && w > 0) { t.cellMarginX = w; }
                 }
+                XmlNode rightM = n.Element("right");
+                if (rightM == null) { rightM = n.Element("end"); }
+                if (rightM != null) {
+                    int rw = 0;
+                    if (DocxXml.TryParseInt(rightM.AttrOr("w", ""), out rw) && rw >= 0 && rw != t.cellMarginX) { t.cellMarginRight = rw; }
+                }
                 XmlNode topM = n.Element("top");
                 if (topM != null) {
                     int h = 0;
@@ -974,6 +980,8 @@ public partial class DocxReader {
                         || value < 0 || value > 31680)) { continue; }
                     if (edge.LocalName() == "top") { cell.marginTop = value; }
                     if (edge.LocalName() == "bottom") { cell.marginBottom = value; }
+                    if (edge.LocalName() == "left" || edge.LocalName() == "start") { cell.marginLeft = value; }
+                    if (edge.LocalName() == "right" || edge.LocalName() == "end") { cell.marginRight = value; }
                 }
             } else if (ln == "vAlign") {
                 string va = n.AttrOr("val", "");
