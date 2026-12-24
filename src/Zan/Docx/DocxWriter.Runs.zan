@@ -987,6 +987,11 @@ public partial class DocxWriter {
             DocxWriter.AppendEscAttr(sb, f.jc);
             sb.Append("\"/>");
         }
+        if (f.outlineLvl >= 0 && f.outlineLvl <= 8) {
+            sb.Append("<w:outlineLvl w:val=\"");
+            sb.Append(f.outlineLvl);
+            sb.Append("\"/>");
+        }
         if (f.markRunFormat != null && f.markRunFormat.HasAny()) {
             this.RunFormatXml(sb, f.markRunFormat);
         }
@@ -1156,11 +1161,17 @@ public partial class DocxWriter {
         bool hasBorders = cell.borders != null && cell.borders.AnySet();
         bool hasShd = !cell.shading.IsNone();
         bool hasVA = cell.vAlign != null && cell.vAlign != "";
-        bool needTcPr = cell.width != 0 || cell.span != 1 || cell.vMerge != DocVMerge.None || hasBorders || hasShd || hasVA || cell.marginsXml != "";
+        bool needTcPr = cell.width != 0 || cell.widthPct > 0 || cell.span != 1 || cell.vMerge != DocVMerge.None || hasBorders || hasShd || hasVA || cell.marginsXml != "";
         if (needTcPr) {
             sb.Append("<w:tcPr>");
             if (cell.width != 0) {
-                sb.Append("<w:tcW w:w=\"").Append(cell.width).Append("\" w:type=\"dxa\"/>");
+                sb.Append("<w:tcW w:w=\"");
+                sb.Append(cell.width);
+                sb.Append("\" w:type=\"dxa\"/>");
+            } else if (cell.widthPct > 0) {
+                sb.Append("<w:tcW w:w=\"");
+                sb.Append(cell.widthPct);
+                sb.Append("\" w:type=\"pct\"/>");
             }
             if (cell.span != 1) {
                 sb.Append("<w:gridSpan w:val=\"").Append(cell.span).Append("\"/>");

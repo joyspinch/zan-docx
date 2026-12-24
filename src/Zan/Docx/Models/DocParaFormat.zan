@@ -34,6 +34,8 @@ public class DocParaFormat {
     // 对齐（w:jc val 原样；""=未设置——按 left。docx 取值：left/center/right/
     // both/distribute/…）。
     public string jc;
+    // 大纲级别（w:pPr/w:outlineLvl/@w:val；-1=未设置，0..8=1..9级标题，9=正文）。
+    public int outlineLvl;
     // 段前距（w:spacing w:before，twip）。
     public int before;
     public bool beforeSpecified;
@@ -85,6 +87,7 @@ public class DocParaFormat {
         this.numId = -1;
         this.ilvl = -1;
         this.jc = "";
+        this.outlineLvl = -1;
         this.before = 0;
         this.beforeLines = 0;
         this.after = 0;
@@ -152,6 +155,7 @@ public class DocParaFormat {
         if (this.tabStopsTwips != null && this.tabStopsTwips.Count > 0) { return true; }
         if (this.numId != -1 || this.ilvl != -1) { return true; }
         if (this.jc.Length > 0) { return true; }
+        if (this.outlineLvl >= 0 && this.outlineLvl <= 8) { return true; }
         if (this.beforeSpecified || this.before != 0 || this.beforeLines != 0) { return true; }
         if (this.afterSpecified || this.after != 0 || this.afterLines != 0) { return true; }
         if (this.line != 0) { return true; }
@@ -188,6 +192,7 @@ public class DocParaFormat {
         if (over.numId != -1) { this.numId = over.numId; }
         if (over.ilvl != -1) { this.ilvl = over.ilvl; }
         if (over.jc.Length > 0) { this.jc = over.jc; }
+        if (over.outlineLvl >= 0 && over.outlineLvl <= 8) { this.outlineLvl = over.outlineLvl; }
         if (over.beforeSpecified || over.before != 0) { this.before = over.before; this.beforeSpecified = true; }
         if (over.beforeLines != 0) { this.beforeLines = over.beforeLines; this.beforeSpecified = true; }
         if (over.afterSpecified || over.after != 0) { this.after = over.after; this.afterSpecified = true; }
@@ -242,6 +247,7 @@ public class DocParaFormat {
         f.numId = this.numId;
         f.ilvl = this.ilvl;
         f.jc = this.jc;
+        f.outlineLvl = this.outlineLvl;
         f.before = this.before;
         f.beforeSpecified = this.beforeSpecified;
         f.beforeLines = this.beforeLines;

@@ -934,10 +934,16 @@ public partial class DocxReader {
             if (ln == "tcW") {
                 string type = n.AttrOr("type", "dxa");
                 int v = 0;
-                if (DocxXml.TryParseInt(n.AttrOr("w", ""), out v) && type == "dxa") {
-                    cell.width = v;
-                } else if (type != "dxa") {
-                    this.Warn("tcPr: tcW type='" + type + "' 非 dxa，忽略");
+                if (type == "dxa") {
+                    if (DocxXml.TryParseInt(n.AttrOr("w", ""), out v)) {
+                        cell.width = v;
+                    }
+                } else if (type == "pct") {
+                    if (DocxXml.TryParseInt(n.AttrOr("w", ""), out v) && v > 0) {
+                        cell.widthPct = v;
+                    }
+                } else if (type != "auto" && type != "nil") {
+                    this.Warn("tcPr: tcW type='" + type + "' 非 dxa/pct，忽略");
                 }
             } else if (ln == "gridSpan") {
                 int v = 0;

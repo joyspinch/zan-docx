@@ -12,6 +12,8 @@ public class DocTableCell {
     public DocVMerge vMerge;
     // 格宽（w:tcW w:w，twip；type 非 dxa 时不记——0=未记）。
     public int width;
+    // 百分比格宽（w:tcW w:type="pct"，单位为 1/50 百分点，5000 = 100%；0=未设置）。
+    public int widthPct;
     // 单元格底纹填充色（w:tcPr/w:shd/@w:fill；None=继承表格）。
     public Argb shading;
     // 单元格级边框覆盖（w:tcPr/w:tcBorders）。
@@ -35,6 +37,7 @@ public class DocTableCell {
         this.span = 1;
         this.vMerge = DocVMerge.None;
         this.width = 0;
+        this.widthPct = 0;
         this.shading = Argb.None();
         this.borders = new DocBorderSet();
         this.vAlign = "";

@@ -98,6 +98,11 @@ internal static class DocxParaFormatReader {
                 DocxReader.ParseBorderSet(n, f.borders);
             } else if (ln == "shd") {
                 f.shading = DocxReader.ParseShdFill(n);
+            } else if (ln == "outlineLvl") {
+                int olv = -1;
+                if (DocxXml.TryParseInt(n.AttrOr("val", ""), out olv) && olv >= 0 && olv <= 8) {
+                    f.outlineLvl = olv;
+                }
             } else if (ln == "rPr") {
                 if (f.markRunFormat == null) { f.markRunFormat = new DocRunFormat(); }
                 DocxRunFormatReader.Read(n, f.markRunFormat, reader);
