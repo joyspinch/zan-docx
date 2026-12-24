@@ -29,8 +29,9 @@ public static class DocxRunFormatReader {
             } else if (ln == "strike") {
                 f.strike = DocxXml.TriOf(n.AttrOr("val", ""));
             } else if (ln == "dstrike") {
-                if (DocxXml.TriOf(n.AttrOr("val", "")) == DocTriState.On) { f.strike = DocTriState.On; }
-                if (reader != null) { reader.Warn("rPr: dstrike 按 strike 记（不区分双删）"); }
+                f.dstrike = DocxXml.TriOf(n.AttrOr("val", ""));
+            } else if (ln == "vanish") {
+                f.vanish = DocxXml.TriOf(n.AttrOr("val", ""));
             } else if (ln == "u") {
                 f.underline = n.AttrOr("val", "single");
             } else if (ln == "sz") {

@@ -39,6 +39,10 @@ public class DocRunFormat {
     public DocTriState caps;
     // 小型大写（w:smallCaps；三态）。
     public DocTriState smallCaps;
+    // 双删除线（w:dstrike；三态）。
+    public DocTriState dstrike;
+    // 隐藏文字（w:vanish；三态）。
+    public DocTriState vanish;
 
     public DocRunFormat() {
         this.rStyle = "";
@@ -56,6 +60,8 @@ public class DocRunFormat {
         this.charSpacingTwips = 0;
         this.caps = DocTriState.Inherit;
         this.smallCaps = DocTriState.Inherit;
+        this.dstrike = DocTriState.Inherit;
+        this.vanish = DocTriState.Inherit;
     }
 
     // 是否有任何已设字段（全空 = 不用写 rPr 也不用挂 run）。
@@ -75,6 +81,8 @@ public class DocRunFormat {
         if (this.charSpacingTwips != 0) { return true; }
         if (this.caps != DocTriState.Inherit) { return true; }
         if (this.smallCaps != DocTriState.Inherit) { return true; }
+        if (this.dstrike != DocTriState.Inherit) { return true; }
+        if (this.vanish != DocTriState.Inherit) { return true; }
         return false;
     }
 
@@ -97,6 +105,8 @@ public class DocRunFormat {
         if (over.charSpacingTwips != 0) { this.charSpacingTwips = over.charSpacingTwips; }
         if (over.caps != DocTriState.Inherit) { this.caps = over.caps; }
         if (over.smallCaps != DocTriState.Inherit) { this.smallCaps = over.smallCaps; }
+        if (over.dstrike != DocTriState.Inherit) { this.dstrike = over.dstrike; }
+        if (over.vanish != DocTriState.Inherit) { this.vanish = over.vanish; }
     }
 
     // 生成合并后的新对象（不改动任一入参）。
@@ -124,6 +134,8 @@ public class DocRunFormat {
         r.charSpacingTwips = this.charSpacingTwips;
         r.caps = this.caps;
         r.smallCaps = this.smallCaps;
+        r.dstrike = this.dstrike;
+        r.vanish = this.vanish;
         return r;
     }
 
@@ -185,6 +197,16 @@ public class DocRunFormat {
 
     public DocRunFormat SetSmallCaps(bool on) {
         this.smallCaps = on ? DocTriState.On : DocTriState.Off;
+        return this;
+    }
+
+    public DocRunFormat SetDoubleStrike(bool on) {
+        this.dstrike = on ? DocTriState.On : DocTriState.Off;
+        return this;
+    }
+
+    public DocRunFormat SetVanish(bool on) {
+        this.vanish = on ? DocTriState.On : DocTriState.Off;
         return this;
     }
 }
