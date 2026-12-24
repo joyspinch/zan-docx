@@ -35,6 +35,10 @@ public class DocRunFormat {
     public Argb shading;
     // 字符间距（w:spacing/@w:val，twip；0=未设置）。
     public int charSpacingTwips;
+    // 全大写（w:caps；三态）。
+    public DocTriState caps;
+    // 小型大写（w:smallCaps；三态）。
+    public DocTriState smallCaps;
 
     public DocRunFormat() {
         this.rStyle = "";
@@ -50,6 +54,8 @@ public class DocRunFormat {
         this.vertAlign = "";
         this.shading = Argb.None();
         this.charSpacingTwips = 0;
+        this.caps = DocTriState.Inherit;
+        this.smallCaps = DocTriState.Inherit;
     }
 
     // 是否有任何已设字段（全空 = 不用写 rPr 也不用挂 run）。
@@ -67,6 +73,8 @@ public class DocRunFormat {
         if (this.vertAlign.Length > 0) { return true; }
         if (!this.shading.IsNone()) { return true; }
         if (this.charSpacingTwips != 0) { return true; }
+        if (this.caps != DocTriState.Inherit) { return true; }
+        if (this.smallCaps != DocTriState.Inherit) { return true; }
         return false;
     }
 
@@ -87,6 +95,8 @@ public class DocRunFormat {
         if (over.vertAlign.Length > 0) { this.vertAlign = over.vertAlign; }
         if (!over.shading.IsNone()) { this.shading = over.shading; }
         if (over.charSpacingTwips != 0) { this.charSpacingTwips = over.charSpacingTwips; }
+        if (over.caps != DocTriState.Inherit) { this.caps = over.caps; }
+        if (over.smallCaps != DocTriState.Inherit) { this.smallCaps = over.smallCaps; }
     }
 
     // 生成合并后的新对象（不改动任一入参）。
@@ -112,6 +122,8 @@ public class DocRunFormat {
         r.vertAlign = this.vertAlign;
         r.shading = this.shading;
         r.charSpacingTwips = this.charSpacingTwips;
+        r.caps = this.caps;
+        r.smallCaps = this.smallCaps;
         return r;
     }
 
@@ -163,6 +175,16 @@ public class DocRunFormat {
 
     public DocRunFormat SetHighlight(string val) {
         this.highlight = val;
+        return this;
+    }
+
+    public DocRunFormat SetCaps(bool on) {
+        this.caps = on ? DocTriState.On : DocTriState.Off;
+        return this;
+    }
+
+    public DocRunFormat SetSmallCaps(bool on) {
+        this.smallCaps = on ? DocTriState.On : DocTriState.Off;
         return this;
     }
 }

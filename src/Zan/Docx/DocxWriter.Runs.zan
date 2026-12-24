@@ -851,6 +851,8 @@ public partial class DocxWriter {
         }
         if (f.bold != DocTriState.Inherit) { DocxWriter.AppendTriXml(sb, "b", f.bold); }
         if (f.italic != DocTriState.Inherit) { DocxWriter.AppendTriXml(sb, "i", f.italic); }
+        if (f.caps != DocTriState.Inherit) { DocxWriter.AppendTriXml(sb, "caps", f.caps); }
+        if (f.smallCaps != DocTriState.Inherit) { DocxWriter.AppendTriXml(sb, "smallCaps", f.smallCaps); }
         if (f.strike != DocTriState.Inherit) { DocxWriter.AppendTriXml(sb, "strike", f.strike); }
         if (!f.color.IsNone()) {
             if (f.color.A() != 255) { this.Warn("write: 颜色含非 255 alpha，docx 不承载透明度（丢弃 alpha）"); }

@@ -22,6 +22,10 @@ public static class DocxRunFormatReader {
                 f.bold = DocxXml.TriOf(n.AttrOr("val", ""));
             } else if (ln == "i") {
                 f.italic = DocxXml.TriOf(n.AttrOr("val", ""));
+            } else if (ln == "caps") {
+                f.caps = DocxXml.TriOf(n.AttrOr("val", ""));
+            } else if (ln == "smallCaps") {
+                f.smallCaps = DocxXml.TriOf(n.AttrOr("val", ""));
             } else if (ln == "strike") {
                 f.strike = DocxXml.TriOf(n.AttrOr("val", ""));
             } else if (ln == "dstrike") {
