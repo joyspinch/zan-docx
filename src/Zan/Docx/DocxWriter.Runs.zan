@@ -870,6 +870,11 @@ public partial class DocxWriter {
             sb.Append(f.charScalePct);
             sb.Append("\"/>");
         }
+        if (f.kernHalfPt > 0) {
+            sb.Append("<w:kern w:val=\"");
+            sb.Append(f.kernHalfPt);
+            sb.Append("\"/>");
+        }
         if (f.positionHalfPt != 0) {
             sb.Append("<w:position w:val=\"");
             sb.Append(f.positionHalfPt);
@@ -970,6 +975,9 @@ public partial class DocxWriter {
                 }
             }
             sb.Append("</w:tabs>");
+        }
+        if (f.bidi != DocTriState.Inherit) {
+            DocxWriter.AppendTriXml(sb, "bidi", f.bidi);
         }
         if (f.beforeSpecified || f.before != 0 || f.beforeLines > 0 || f.afterSpecified || f.after != 0 || f.afterLines > 0 || f.line != 0 || f.lineRule.Length > 0) {
             sb.Append("<w:spacing");

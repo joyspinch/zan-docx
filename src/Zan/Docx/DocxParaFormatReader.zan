@@ -28,6 +28,8 @@ internal static class DocxParaFormatReader {
                 f.widowControl = DocxXml.TriOf(n.AttrOr("val", ""));
             } else if (ln == "contextualSpacing") {
                 f.contextualSpacing = DocxXml.TriOf(n.AttrOr("val", ""));
+            } else if (ln == "bidi") {
+                f.bidi = DocxXml.TriOf(n.AttrOr("val", ""));
             } else if (ln == "tabs") {
                 List<XmlNode> tabKids = n.children;
                 int tc = tabKids != null ? tabKids.Count : 0;

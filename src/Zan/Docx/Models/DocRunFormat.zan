@@ -39,6 +39,8 @@ public class DocRunFormat {
     public int charSpacingTwips;
     // 字符宽度缩放百分比（w:w/@w:val，1..600；0=未设置，默认 100%）。
     public int charScalePct;
+    // 字偶距最小字号阈值（w:kern/@w:val，半磅；0=未设置）。
+    public int kernHalfPt;
     // 字符上下位置偏移（w:position/@w:val，半磅，正=上移/负=下移；0=未设置）。
     public int positionHalfPt;
     // 全大写（w:caps；三态）。
@@ -68,6 +70,7 @@ public class DocRunFormat {
         this.shading = Argb.None();
         this.charSpacingTwips = 0;
         this.charScalePct = 0;
+        this.kernHalfPt = 0;
         this.positionHalfPt = 0;
         this.caps = DocTriState.Inherit;
         this.smallCaps = DocTriState.Inherit;
@@ -93,6 +96,7 @@ public class DocRunFormat {
         if (!this.shading.IsNone()) { return true; }
         if (this.charSpacingTwips != 0) { return true; }
         if (this.charScalePct > 0) { return true; }
+        if (this.kernHalfPt > 0) { return true; }
         if (this.positionHalfPt != 0) { return true; }
         if (this.caps != DocTriState.Inherit) { return true; }
         if (this.smallCaps != DocTriState.Inherit) { return true; }
@@ -121,6 +125,7 @@ public class DocRunFormat {
         if (!over.shading.IsNone()) { this.shading = over.shading; }
         if (over.charSpacingTwips != 0) { this.charSpacingTwips = over.charSpacingTwips; }
         if (over.charScalePct > 0) { this.charScalePct = over.charScalePct; }
+        if (over.kernHalfPt > 0) { this.kernHalfPt = over.kernHalfPt; }
         if (over.positionHalfPt != 0) { this.positionHalfPt = over.positionHalfPt; }
         if (over.caps != DocTriState.Inherit) { this.caps = over.caps; }
         if (over.smallCaps != DocTriState.Inherit) { this.smallCaps = over.smallCaps; }
@@ -157,6 +162,7 @@ public class DocRunFormat {
         r.shading = this.shading;
         r.charSpacingTwips = this.charSpacingTwips;
         r.charScalePct = this.charScalePct;
+        r.kernHalfPt = this.kernHalfPt;
         r.positionHalfPt = this.positionHalfPt;
         r.caps = this.caps;
         r.smallCaps = this.smallCaps;
@@ -219,6 +225,11 @@ public class DocRunFormat {
 
     public DocRunFormat SetCharScalePct(int pct) {
         this.charScalePct = pct;
+        return this;
+    }
+
+    public DocRunFormat SetKernHalfPt(int halfPoints) {
+        this.kernHalfPt = halfPoints;
         return this;
     }
 

@@ -83,6 +83,11 @@ public static class DocxRunFormatReader {
                 if (DocxXml.TryParseInt(n.AttrOr("val", ""), out wv) && wv >= 1 && wv <= 600) {
                     f.charScalePct = wv;
                 }
+            } else if (ln == "kern") {
+                int kv = 0;
+                if (DocxXml.TryParseInt(n.AttrOr("val", ""), out kv) && kv > 0) {
+                    f.kernHalfPt = kv;
+                }
             } else if (ln == "position") {
                 int pv = 0;
                 if (DocxXml.TryParseInt(n.AttrOr("val", ""), out pv)) {
