@@ -33,9 +33,13 @@ public class DocPageSetup {
     public bool evenAndOddHeaders;
     // 分节类型（w:sectPr/w:type w:val：""/"nextPage"/"continuous"/"evenPage"/"oddPage"）。
     public string sectionType;
+    // 页面边框（w:sectPr/w:pgBorders）：四边样式 + 偏移基准（"page"|"text"）+ 显示范围（"allPages"|"firstPage"|"notFirstPage"）。
+    public DocBorderSet pageBorders;
+    public string pageBorderOffsetFrom;
+    public string pageBorderDisplay;
     // sectPr 未建模子元素的原文按 CT_SectPr Schema 顺序分四档留存：
     //   extraHead（pgSz 之前：headerReference/footerReference/footnotePr/endnotePr/type）
-    //   extraPreCols（pgMar 之后、cols 之前：paperSrc/pgBorders/lnNumType/pgNumType）
+    //   extraPreCols（pgMar 之后、cols 之前：paperSrc/lnNumType/pgNumType）
     //   extraPreTitlePg（cols 之后、titlePg 之前：formProt/vAlign/noEndnote）
     //   extraTail（titlePg 之后：textDirection/bidi/rtlGutter/docGrid/printerSettings/sectPrChange）
     public string extraHead;
@@ -60,6 +64,9 @@ public class DocPageSetup {
         this.differentFirstPage = false;
         this.evenAndOddHeaders = false;
         this.sectionType = "";
+        this.pageBorders = new DocBorderSet();
+        this.pageBorderOffsetFrom = "";
+        this.pageBorderDisplay = "";
         this.extraHead = "";
         this.extraPreCols = "";
         this.extraPreTitlePg = "";
@@ -84,6 +91,9 @@ public class DocPageSetup {
         c.differentFirstPage = this.differentFirstPage;
         c.evenAndOddHeaders = this.evenAndOddHeaders;
         c.sectionType = this.sectionType;
+        c.pageBorders = this.pageBorders != null ? this.pageBorders.Clone() : new DocBorderSet();
+        c.pageBorderOffsetFrom = this.pageBorderOffsetFrom;
+        c.pageBorderDisplay = this.pageBorderDisplay;
         c.extraHead = this.extraHead;
         c.extraPreCols = this.extraPreCols;
         c.extraPreTitlePg = this.extraPreTitlePg;

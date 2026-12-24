@@ -61,6 +61,9 @@ public static class DocxRunFormatReader {
                 f.highlight = n.AttrOr("val", "");
             } else if (ln == "vertAlign") {
                 f.vertAlign = n.AttrOr("val", "");
+            } else if (ln == "bdr") {
+                if (f.border == null) { f.border = new DocBorderEdge(); }
+                DocxReader.ParseBorderEdge(n, f.border);
             } else if (ln == "shd") {
                 f.shading = DocxReader.ParseShdFill(n);
             } else if (ln == "spacing") {

@@ -45,6 +45,8 @@ public class DocRunFormat {
     public DocTriState dstrike;
     // 隐藏文字（w:vanish；三态）。
     public DocTriState vanish;
+    // 字符边框（w:rPr/w:bdr；val/sz/color；null 或未设置 = 无边框）。
+    public DocBorderEdge border;
 
     public DocRunFormat() {
         this.rStyle = "";
@@ -65,6 +67,7 @@ public class DocRunFormat {
         this.smallCaps = DocTriState.Inherit;
         this.dstrike = DocTriState.Inherit;
         this.vanish = DocTriState.Inherit;
+        this.border = null;
     }
 
     // 是否有任何已设字段（全空 = 不用写 rPr 也不用挂 run）。
@@ -87,6 +90,7 @@ public class DocRunFormat {
         if (this.smallCaps != DocTriState.Inherit) { return true; }
         if (this.dstrike != DocTriState.Inherit) { return true; }
         if (this.vanish != DocTriState.Inherit) { return true; }
+        if (this.border != null && this.border.IsSet()) { return true; }
         return false;
     }
 
@@ -112,6 +116,10 @@ public class DocRunFormat {
         if (over.smallCaps != DocTriState.Inherit) { this.smallCaps = over.smallCaps; }
         if (over.dstrike != DocTriState.Inherit) { this.dstrike = over.dstrike; }
         if (over.vanish != DocTriState.Inherit) { this.vanish = over.vanish; }
+        if (over.border != null && over.border.IsSet()) {
+            if (this.border == null) { this.border = new DocBorderEdge(); }
+            this.border.ApplyOver(over.border);
+        }
     }
 
     // 生成合并后的新对象（不改动任一入参）。
@@ -142,6 +150,7 @@ public class DocRunFormat {
         r.smallCaps = this.smallCaps;
         r.dstrike = this.dstrike;
         r.vanish = this.vanish;
+        r.border = this.border != null ? this.border.Clone() : null;
         return r;
     }
 
@@ -218,6 +227,14 @@ public class DocRunFormat {
 
     public DocRunFormat SetPositionHalfPt(int halfPoints) {
         this.positionHalfPt = halfPoints;
+        return this;
+    }
+
+    public DocRunFormat SetBorder(string val, int szEighthPt, Argb color) {
+        if (this.border == null) { this.border = new DocBorderEdge(); }
+        this.border.val = val;
+        this.border.sz = szEighthPt;
+        this.border.color = color;
         return this;
     }
 }

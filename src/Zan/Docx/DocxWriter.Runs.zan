@@ -883,6 +883,9 @@ public partial class DocxWriter {
             DocxWriter.AppendEscAttr(sb, f.underline);
             sb.Append("\"/>");
         }
+        if (f.border != null && f.border.IsSet()) {
+            DocxWriter.WriteBorderEdgeXml(sb, "bdr", f.border);
+        }
         if (!f.shading.IsNone()) {
             sb.Append("<w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"");
             DocxWriter.AppendHex6(sb, f.shading);
@@ -1356,6 +1359,25 @@ public partial class DocxWriter {
             "\" w:header=\"" + page.headerDist.ToString() +
             "\" w:footer=\"" + page.footerDist.ToString() +
             "\" w:gutter=\"" + page.gutter.ToString() + "\"/>");
+        if (page.pageBorders != null && page.pageBorders.AnySet()) {
+            sb.Append("<w:pgBorders");
+            if (page.pageBorderOffsetFrom != null && page.pageBorderOffsetFrom.Length > 0) {
+                sb.Append(" w:offsetFrom=\"");
+                DocxWriter.AppendEscAttr(sb, page.pageBorderOffsetFrom);
+                sb.Append("\"");
+            }
+            if (page.pageBorderDisplay != null && page.pageBorderDisplay.Length > 0) {
+                sb.Append(" w:display=\"");
+                DocxWriter.AppendEscAttr(sb, page.pageBorderDisplay);
+                sb.Append("\"");
+            }
+            sb.Append(">");
+            DocxWriter.WriteBorderEdgeXml(sb, "top", page.pageBorders.top);
+            DocxWriter.WriteBorderEdgeXml(sb, "left", page.pageBorders.left);
+            DocxWriter.WriteBorderEdgeXml(sb, "bottom", page.pageBorders.bottom);
+            DocxWriter.WriteBorderEdgeXml(sb, "right", page.pageBorders.right);
+            sb.Append("</w:pgBorders>");
+        }
         if (this.RawEnabled() && page.extraPreCols.Length > 0) { sb.Append(page.extraPreCols); }
         if (page.colNum > 1 || page.colSep || page.colSpace != 720) {
             sb.Append("<w:cols");

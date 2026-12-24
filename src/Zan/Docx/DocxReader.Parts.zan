@@ -689,7 +689,7 @@ public partial class DocxReader {
         return Argb.None();
     }
 
-    private static void ParseBorderEdge(XmlNode el, DocBorderEdge edge) {
+    internal static void ParseBorderEdge(XmlNode el, DocBorderEdge edge) {
         if (el == null || edge == null) { return; }
         edge.val = el.AttrOr("val", "");
         int sz = 0;
@@ -1048,6 +1048,13 @@ public partial class DocxReader {
             } else if (ln == "type") {
                 string st = n.AttrOr("val", "");
                 if (st.Length > 0) { page.sectionType = st; }
+            } else if (ln == "pgBorders") {
+                if (page.pageBorders == null) { page.pageBorders = new DocBorderSet(); }
+                DocxReader.ParseBorderSet(n, page.pageBorders);
+                string of = n.AttrOr("offsetFrom", "");
+                if (of.Length > 0) { page.pageBorderOffsetFrom = of; }
+                string disp = n.AttrOr("display", "");
+                if (disp.Length > 0) { page.pageBorderDisplay = disp; }
             } else {
                 // 未建模的 sectPr 子元素：按 schema 位置分两档留存——
                 // 页眉页脚引用等在 pgSz 之前，其余在 pgMar 之后。
@@ -1068,7 +1075,7 @@ public partial class DocxReader {
                     page.extraHead = page.extraHead + DocxReader.RawXml(n);
                 } else if (l2 == "footnotePr" || l2 == "endnotePr" || l2 == "type") {
                     page.extraHead = page.extraHead + DocxReader.RawXml(n);
-                } else if (l2 == "paperSrc" || l2 == "pgBorders" || l2 == "lnNumType" || l2 == "pgNumType") {
+                } else if (l2 == "paperSrc" || l2 == "lnNumType" || l2 == "pgNumType") {
                     page.extraPreCols = page.extraPreCols + DocxReader.RawXml(n);
                 } else if (l2 == "formProt" || l2 == "vAlign" || l2 == "noEndnote") {
                     page.extraPreTitlePg = page.extraPreTitlePg + DocxReader.RawXml(n);
