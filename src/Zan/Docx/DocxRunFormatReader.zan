@@ -109,6 +109,14 @@ public static class DocxRunFormatReader {
                 if (lv != null && lv.Length > 0) { f.lang = lv; }
                 if (lea != null && lea.Length > 0) { f.eastAsiaLang = lea; }
                 if (lbi != null && lbi.Length > 0) { f.bidiLang = lbi; }
+            } else if (ln == "outline") {
+                f.outline = DocxXml.TriOf(n.AttrOr("val", ""));
+            } else if (ln == "shadow") {
+                f.shadow = DocxXml.TriOf(n.AttrOr("val", ""));
+            } else if (ln == "emboss") {
+                f.emboss = DocxXml.TriOf(n.AttrOr("val", ""));
+            } else if (ln == "imprint") {
+                f.imprint = DocxXml.TriOf(n.AttrOr("val", ""));
             } else if (ln == "szCs" || ln == "bCs" || ln == "iCs") {
                 // 复杂脚本变体：忽略。
             } else if (reader != null) {

@@ -39,6 +39,10 @@ public class DocParaFormat {
     public DocTriState snapToGrid;
     // 禁止自动断字（w:suppressAutoHyphens，三态）。
     public DocTriState suppressAutoHyphens;
+    // 禁止显示行号（w:suppressLineNumbers，三态）。
+    public DocTriState suppressLineNumbers;
+    // 定义文档网格时自动调整右缩进（w:adjustRightInd，三态）。
+    public DocTriState adjustRightInd;
     // 自定义制表位列表（w:tabs/w:tab/@w:pos，twip，升序；null=未设置）。
     public List<int> tabStopsTwips;
     // 与 tabStopsTwips 等长：对齐方式（"left"/"center"/"right"/"decimal"/"bar"）与引导符（""/"dot"/"hyphen"/"underscore"/"middleDot"/"heavy"）。
@@ -108,6 +112,8 @@ public class DocParaFormat {
         this.autoSpaceDN = DocTriState.Inherit;
         this.snapToGrid = DocTriState.Inherit;
         this.suppressAutoHyphens = DocTriState.Inherit;
+        this.suppressLineNumbers = DocTriState.Inherit;
+        this.adjustRightInd = DocTriState.Inherit;
         this.tabStopsTwips = null;
         this.tabStopAligns = null;
         this.tabStopLeaders = null;
@@ -188,6 +194,8 @@ public class DocParaFormat {
         if (this.autoSpaceDN != DocTriState.Inherit) { return true; }
         if (this.snapToGrid != DocTriState.Inherit) { return true; }
         if (this.suppressAutoHyphens != DocTriState.Inherit) { return true; }
+        if (this.suppressLineNumbers != DocTriState.Inherit) { return true; }
+        if (this.adjustRightInd != DocTriState.Inherit) { return true; }
         if (this.tabStopsTwips != null && this.tabStopsTwips.Count > 0) { return true; }
         if (this.numId != -1 || this.ilvl != -1) { return true; }
         if (this.jc.Length > 0) { return true; }
@@ -224,6 +232,8 @@ public class DocParaFormat {
         if (over.autoSpaceDN != DocTriState.Inherit) { this.autoSpaceDN = over.autoSpaceDN; }
         if (over.snapToGrid != DocTriState.Inherit) { this.snapToGrid = over.snapToGrid; }
         if (over.suppressAutoHyphens != DocTriState.Inherit) { this.suppressAutoHyphens = over.suppressAutoHyphens; }
+        if (over.suppressLineNumbers != DocTriState.Inherit) { this.suppressLineNumbers = over.suppressLineNumbers; }
+        if (over.adjustRightInd != DocTriState.Inherit) { this.adjustRightInd = over.adjustRightInd; }
         if (over.tabStopsTwips != null && over.tabStopsTwips.Count > 0) {
             this.tabStopsTwips = new List<int>();
             this.tabStopAligns = new List<string>();
@@ -288,6 +298,8 @@ public class DocParaFormat {
         f.autoSpaceDN = this.autoSpaceDN;
         f.snapToGrid = this.snapToGrid;
         f.suppressAutoHyphens = this.suppressAutoHyphens;
+        f.suppressLineNumbers = this.suppressLineNumbers;
+        f.adjustRightInd = this.adjustRightInd;
         if (this.tabStopsTwips != null) {
             f.tabStopsTwips = new List<int>();
             f.tabStopAligns = new List<string>();
@@ -417,6 +429,16 @@ public class DocParaFormat {
 
     public DocParaFormat SetSuppressAutoHyphens(bool on) {
         this.suppressAutoHyphens = on ? DocTriState.On : DocTriState.Off;
+        return this;
+    }
+
+    public DocParaFormat SetSuppressLineNumbers(bool on) {
+        this.suppressLineNumbers = on ? DocTriState.On : DocTriState.Off;
+        return this;
+    }
+
+    public DocParaFormat SetAdjustRightInd(bool on) {
+        this.adjustRightInd = on ? DocTriState.On : DocTriState.Off;
         return this;
     }
 }

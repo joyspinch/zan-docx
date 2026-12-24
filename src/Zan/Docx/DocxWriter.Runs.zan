@@ -943,6 +943,10 @@ public partial class DocxWriter {
             }
             sb.Append("/>");
         }
+        if (f.outline != DocTriState.Inherit) { DocxWriter.AppendTriXml(sb, "outline", f.outline); }
+        if (f.shadow != DocTriState.Inherit) { DocxWriter.AppendTriXml(sb, "shadow", f.shadow); }
+        if (f.emboss != DocTriState.Inherit) { DocxWriter.AppendTriXml(sb, "emboss", f.emboss); }
+        if (f.imprint != DocTriState.Inherit) { DocxWriter.AppendTriXml(sb, "imprint", f.imprint); }
         if (f.rtl != DocTriState.Inherit) { DocxWriter.AppendTriXml(sb, "rtl", f.rtl); }
         sb.Append("</w:rPr>");
     }
@@ -1027,6 +1031,12 @@ public partial class DocxWriter {
         }
         if (f.suppressAutoHyphens != DocTriState.Inherit) {
             DocxWriter.AppendTriXml(sb, "suppressAutoHyphens", f.suppressAutoHyphens);
+        }
+        if (f.suppressLineNumbers != DocTriState.Inherit) {
+            DocxWriter.AppendTriXml(sb, "suppressLineNumbers", f.suppressLineNumbers);
+        }
+        if (f.adjustRightInd != DocTriState.Inherit) {
+            DocxWriter.AppendTriXml(sb, "adjustRightInd", f.adjustRightInd);
         }
         if (f.bidi != DocTriState.Inherit) {
             DocxWriter.AppendTriXml(sb, "bidi", f.bidi);

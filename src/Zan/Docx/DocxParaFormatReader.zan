@@ -44,6 +44,10 @@ internal static class DocxParaFormatReader {
                 f.snapToGrid = DocxXml.TriOf(n.AttrOr("val", ""));
             } else if (ln == "suppressAutoHyphens") {
                 f.suppressAutoHyphens = DocxXml.TriOf(n.AttrOr("val", ""));
+            } else if (ln == "suppressLineNumbers") {
+                f.suppressLineNumbers = DocxXml.TriOf(n.AttrOr("val", ""));
+            } else if (ln == "adjustRightInd") {
+                f.adjustRightInd = DocxXml.TriOf(n.AttrOr("val", ""));
             } else if (ln == "tabs") {
                 List<XmlNode> tabKids = n.children;
                 int tc = tabKids != null ? tabKids.Count : 0;
