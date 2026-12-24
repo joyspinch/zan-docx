@@ -37,10 +37,15 @@ public class DocPageSetup {
     public DocBorderSet pageBorders;
     public string pageBorderOffsetFrom;
     public string pageBorderDisplay;
+    // 页码格式与起始页码（w:sectPr/w:pgNumType：fmt="decimal"|"upperRoman"|"lowerRoman"|"upperLetter"|"lowerLetter"；start=-1 表示未设置）。
+    public string pgNumFmt;
+    public int pgNumStart;
+    // 页面垂直对齐（w:sectPr/w:vAlign：""|"top"|"center"|"bottom"|"both"）。
+    public string vAlign;
     // sectPr 未建模子元素的原文按 CT_SectPr Schema 顺序分四档留存：
     //   extraHead（pgSz 之前：headerReference/footerReference/footnotePr/endnotePr/type）
-    //   extraPreCols（pgMar 之后、cols 之前：paperSrc/lnNumType/pgNumType）
-    //   extraPreTitlePg（cols 之后、titlePg 之前：formProt/vAlign/noEndnote）
+    //   extraPreCols（pgMar 之后、cols 之前：paperSrc/lnNumType）
+    //   extraPreTitlePg（cols 之后、titlePg 之前：formProt/noEndnote）
     //   extraTail（titlePg 之后：textDirection/bidi/rtlGutter/docGrid/printerSettings/sectPrChange）
     public string extraHead;
     public string extraPreCols;
@@ -67,6 +72,9 @@ public class DocPageSetup {
         this.pageBorders = new DocBorderSet();
         this.pageBorderOffsetFrom = "";
         this.pageBorderDisplay = "";
+        this.pgNumFmt = "";
+        this.pgNumStart = -1;
+        this.vAlign = "";
         this.extraHead = "";
         this.extraPreCols = "";
         this.extraPreTitlePg = "";
@@ -94,11 +102,54 @@ public class DocPageSetup {
         c.pageBorders = this.pageBorders != null ? this.pageBorders.Clone() : new DocBorderSet();
         c.pageBorderOffsetFrom = this.pageBorderOffsetFrom;
         c.pageBorderDisplay = this.pageBorderDisplay;
+        c.pgNumFmt = this.pgNumFmt;
+        c.pgNumStart = this.pgNumStart;
+        c.vAlign = this.vAlign;
         c.extraHead = this.extraHead;
         c.extraPreCols = this.extraPreCols;
         c.extraPreTitlePg = this.extraPreTitlePg;
         c.extraTail = this.extraTail;
         return c;
+    }
+
+    // 按 pgNumStart 与 pgNumFmt 格式化 0-based 页序号。
+    public string FormatPageNumber(int zeroBasedPageIdx) {
+        int n = (this.pgNumStart >= 0 ? this.pgNumStart : 1) + zeroBasedPageIdx;
+        if (n < 0) { n = 0; }
+        string fmt = this.pgNumFmt != null ? this.pgNumFmt : "";
+        if (fmt == "upperRoman" || fmt == "lowerRoman") {
+            string r = DocPageSetup.ToRoman(n);
+            return fmt == "lowerRoman" ? r.ToLower() : r;
+        }
+        if (fmt == "upperLetter" || fmt == "lowerLetter") {
+            string l = DocPageSetup.ToAlpha(n);
+            return fmt == "lowerLetter" ? l.ToLower() : l;
+        }
+        return n.ToString();
+    }
+
+    private static string ToRoman(int n) {
+        if (n <= 0 || n >= 4000) { return n.ToString(); }
+        int[] vals = new int[] { 1000, 900, 500, 400, 100, 90, 50, 40, 10, 9, 5, 4, 1 };
+        string[] syms = new string[] { "M", "CM", "D", "CD", "C", "XC", "L", "XL", "X", "IX", "V", "IV", "I" };
+        string res = "";
+        int rem = n;
+        for (int i = 0; i < vals.Length; i = i + 1) {
+            while (rem >= vals[i]) {
+                res = res + syms[i];
+                rem = rem - vals[i];
+            }
+        }
+        return res;
+    }
+
+    private static string ToAlpha(int n) {
+        if (n <= 0) { return n.ToString(); }
+        int idx = ((n - 1) % 26);
+        int rep = ((n - 1) / 26) + 1;
+        byte[] buf = new byte[rep];
+        for (int i = 0; i < rep; i = i + 1) { buf[i] = (byte)(65 + idx); }
+        return buf.ToStr(0, rep);
     }
 
     // 有效栏数（至少 1）。

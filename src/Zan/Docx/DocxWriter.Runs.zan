@@ -1378,6 +1378,20 @@ public partial class DocxWriter {
             DocxWriter.WriteBorderEdgeXml(sb, "right", page.pageBorders.right);
             sb.Append("</w:pgBorders>");
         }
+        if ((page.pgNumFmt != null && page.pgNumFmt.Length > 0) || page.pgNumStart >= 0) {
+            sb.Append("<w:pgNumType");
+            if (page.pgNumFmt != null && page.pgNumFmt.Length > 0) {
+                sb.Append(" w:fmt=\"");
+                DocxWriter.AppendEscAttr(sb, page.pgNumFmt);
+                sb.Append("\"");
+            }
+            if (page.pgNumStart >= 0) {
+                sb.Append(" w:start=\"");
+                sb.Append(page.pgNumStart);
+                sb.Append("\"");
+            }
+            sb.Append("/>");
+        }
         if (this.RawEnabled() && page.extraPreCols.Length > 0) { sb.Append(page.extraPreCols); }
         if (page.colNum > 1 || page.colSep || page.colSpace != 720) {
             sb.Append("<w:cols");
@@ -1391,6 +1405,11 @@ public partial class DocxWriter {
             sb.Append("/>");
         }
         if (this.RawEnabled() && page.extraPreTitlePg.Length > 0) { sb.Append(page.extraPreTitlePg); }
+        if (page.vAlign != null && page.vAlign.Length > 0) {
+            sb.Append("<w:vAlign w:val=\"");
+            DocxWriter.AppendEscAttr(sb, page.vAlign);
+            sb.Append("\"/>");
+        }
         if (page.differentFirstPage) {
             sb.Append("<w:titlePg/>");
         }
