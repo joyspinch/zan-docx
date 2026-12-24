@@ -34,6 +34,13 @@ public static class DocxRunFormatReader {
                 f.vanish = DocxXml.TriOf(n.AttrOr("val", ""));
             } else if (ln == "u") {
                 f.underline = n.AttrOr("val", "single");
+                string ucol = n.AttrOr("color", "");
+                if (ucol.Length > 0 && ucol != "auto") {
+                    Zan.Office.Core.Argb uc = Zan.Office.Core.Argb.None();
+                    if (Zan.Office.Core.Argb.TryParse(ucol, out uc)) {
+                        f.underlineColor = uc;
+                    }
+                }
             } else if (ln == "sz") {
                 int v = 0;
                 if (DocxXml.TryParseInt(n.AttrOr("val", ""), out v) && v > 0) {
@@ -70,6 +77,11 @@ public static class DocxRunFormatReader {
                 int spv = 0;
                 if (DocxXml.TryParseInt(n.AttrOr("val", ""), out spv)) {
                     f.charSpacingTwips = spv;
+                }
+            } else if (ln == "w") {
+                int wv = 0;
+                if (DocxXml.TryParseInt(n.AttrOr("val", ""), out wv) && wv >= 1 && wv <= 600) {
+                    f.charScalePct = wv;
                 }
             } else if (ln == "position") {
                 int pv = 0;
