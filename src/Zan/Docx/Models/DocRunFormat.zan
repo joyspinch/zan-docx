@@ -29,6 +29,8 @@ public class DocRunFormat {
     public string fontName;
     // 中文字体（w:rFonts w:eastAsia；""=未设置。中文语料的字体保真靠它）。
     public string eastAsia;
+    // 复杂脚本字体（w:rFonts w:cs；""=未设置）。
+    public string csFont;
     // 高亮（w:highlight val 原样："yellow"/"green"…；"none"=显式无高亮；""=未设置）。
     public string highlight;
     // 上标/下标（w:vertAlign val："superscript" / "subscript" / "baseline"；""=未设置）。
@@ -51,6 +53,10 @@ public class DocRunFormat {
     public DocTriState dstrike;
     // 隐藏文字（w:vanish；三态）。
     public DocTriState vanish;
+    // 从右到左文本（w:rtl；三态）。
+    public DocTriState rtl;
+    // 跳过拼写/语法检查（w:noProof；三态）。
+    public DocTriState noProof;
     // 字符边框（w:rPr/w:bdr；val/sz/color；null 或未设置 = 无边框）。
     public DocBorderEdge border;
 
@@ -65,6 +71,7 @@ public class DocRunFormat {
         this.color = Argb.None();
         this.fontName = "";
         this.eastAsia = "";
+        this.csFont = "";
         this.highlight = "";
         this.vertAlign = "";
         this.shading = Argb.None();
@@ -76,6 +83,8 @@ public class DocRunFormat {
         this.smallCaps = DocTriState.Inherit;
         this.dstrike = DocTriState.Inherit;
         this.vanish = DocTriState.Inherit;
+        this.rtl = DocTriState.Inherit;
+        this.noProof = DocTriState.Inherit;
         this.border = null;
     }
 
@@ -91,6 +100,7 @@ public class DocRunFormat {
         if (!this.color.IsNone()) { return true; }
         if (this.fontName.Length > 0) { return true; }
         if (this.eastAsia.Length > 0) { return true; }
+        if (this.csFont.Length > 0) { return true; }
         if (this.highlight.Length > 0) { return true; }
         if (this.vertAlign.Length > 0) { return true; }
         if (!this.shading.IsNone()) { return true; }
@@ -102,6 +112,8 @@ public class DocRunFormat {
         if (this.smallCaps != DocTriState.Inherit) { return true; }
         if (this.dstrike != DocTriState.Inherit) { return true; }
         if (this.vanish != DocTriState.Inherit) { return true; }
+        if (this.rtl != DocTriState.Inherit) { return true; }
+        if (this.noProof != DocTriState.Inherit) { return true; }
         if (this.border != null && this.border.IsSet()) { return true; }
         return false;
     }
@@ -120,6 +132,7 @@ public class DocRunFormat {
         if (!over.color.IsNone()) { this.color = over.color; }
         if (over.fontName.Length > 0) { this.fontName = over.fontName; }
         if (over.eastAsia.Length > 0) { this.eastAsia = over.eastAsia; }
+        if (over.csFont.Length > 0) { this.csFont = over.csFont; }
         if (over.highlight.Length > 0) { this.highlight = over.highlight; }
         if (over.vertAlign.Length > 0) { this.vertAlign = over.vertAlign; }
         if (!over.shading.IsNone()) { this.shading = over.shading; }
@@ -131,6 +144,8 @@ public class DocRunFormat {
         if (over.smallCaps != DocTriState.Inherit) { this.smallCaps = over.smallCaps; }
         if (over.dstrike != DocTriState.Inherit) { this.dstrike = over.dstrike; }
         if (over.vanish != DocTriState.Inherit) { this.vanish = over.vanish; }
+        if (over.rtl != DocTriState.Inherit) { this.rtl = over.rtl; }
+        if (over.noProof != DocTriState.Inherit) { this.noProof = over.noProof; }
         if (over.border != null && over.border.IsSet()) {
             if (this.border == null) { this.border = new DocBorderEdge(); }
             this.border.ApplyOver(over.border);
@@ -157,6 +172,7 @@ public class DocRunFormat {
         r.color = this.color;
         r.fontName = this.fontName;
         r.eastAsia = this.eastAsia;
+        r.csFont = this.csFont;
         r.highlight = this.highlight;
         r.vertAlign = this.vertAlign;
         r.shading = this.shading;
@@ -168,6 +184,8 @@ public class DocRunFormat {
         r.smallCaps = this.smallCaps;
         r.dstrike = this.dstrike;
         r.vanish = this.vanish;
+        r.rtl = this.rtl;
+        r.noProof = this.noProof;
         r.border = this.border != null ? this.border.Clone() : null;
         return r;
     }
@@ -268,6 +286,21 @@ public class DocRunFormat {
         this.border.val = val;
         this.border.sz = szEighthPt;
         this.border.color = color;
+        return this;
+    }
+
+    public DocRunFormat SetCsFont(string name) {
+        this.csFont = name;
+        return this;
+    }
+
+    public DocRunFormat SetRtl(bool on) {
+        this.rtl = on ? DocTriState.On : DocTriState.Off;
+        return this;
+    }
+
+    public DocRunFormat SetNoProof(bool on) {
+        this.noProof = on ? DocTriState.On : DocTriState.Off;
         return this;
     }
 }

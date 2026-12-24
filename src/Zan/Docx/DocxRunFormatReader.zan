@@ -32,6 +32,10 @@ public static class DocxRunFormatReader {
                 f.dstrike = DocxXml.TriOf(n.AttrOr("val", ""));
             } else if (ln == "vanish") {
                 f.vanish = DocxXml.TriOf(n.AttrOr("val", ""));
+            } else if (ln == "noProof") {
+                f.noProof = DocxXml.TriOf(n.AttrOr("val", ""));
+            } else if (ln == "rtl") {
+                f.rtl = DocxXml.TriOf(n.AttrOr("val", ""));
             } else if (ln == "u") {
                 f.underline = n.AttrOr("val", "single");
                 string ucol = n.AttrOr("color", "");
@@ -64,6 +68,8 @@ public static class DocxRunFormatReader {
                 if (ascii.Length > 0) { f.fontName = ascii; }
                 string ea = n.AttrOr("eastAsia", "");
                 if (ea.Length > 0) { f.eastAsia = ea; }
+                string cs = n.AttrOr("cs", "");
+                if (cs.Length > 0) { f.csFont = cs; }
             } else if (ln == "highlight") {
                 f.highlight = n.AttrOr("val", "");
             } else if (ln == "vertAlign") {

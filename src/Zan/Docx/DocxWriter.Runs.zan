@@ -835,7 +835,7 @@ public partial class DocxWriter {
             DocxWriter.AppendEscAttr(sb, f.rStyle);
             sb.Append("\"/>");
         }
-        if (f.fontName.Length > 0 || f.eastAsia.Length > 0) {
+        if (f.fontName.Length > 0 || f.eastAsia.Length > 0 || f.csFont.Length > 0) {
             sb.Append("<w:rFonts");
             if (f.fontName.Length > 0) {
                 sb.Append(" w:ascii=\"");
@@ -847,6 +847,11 @@ public partial class DocxWriter {
                 DocxWriter.AppendEscAttr(sb, f.eastAsia);
                 sb.Append("\"");
             }
+            if (f.csFont.Length > 0) {
+                sb.Append(" w:cs=\"");
+                DocxWriter.AppendEscAttr(sb, f.csFont);
+                sb.Append("\"");
+            }
             sb.Append("/>");
         }
         if (f.bold != DocTriState.Inherit) { DocxWriter.AppendTriXml(sb, "b", f.bold); }
@@ -856,6 +861,7 @@ public partial class DocxWriter {
         if (f.strike != DocTriState.Inherit) { DocxWriter.AppendTriXml(sb, "strike", f.strike); }
         if (f.dstrike != DocTriState.Inherit) { DocxWriter.AppendTriXml(sb, "dstrike", f.dstrike); }
         if (f.vanish != DocTriState.Inherit) { DocxWriter.AppendTriXml(sb, "vanish", f.vanish); }
+        if (f.noProof != DocTriState.Inherit) { DocxWriter.AppendTriXml(sb, "noProof", f.noProof); }
         if (!f.color.IsNone()) {
             if (f.color.A() != 255) { this.Warn("write: 颜色含非 255 alpha，docx 不承载透明度（丢弃 alpha）"); }
             sb.Append("<w:color w:val=\"");
@@ -913,6 +919,7 @@ public partial class DocxWriter {
             DocxWriter.AppendEscAttr(sb, f.vertAlign);
             sb.Append("\"/>");
         }
+        if (f.rtl != DocTriState.Inherit) { DocxWriter.AppendTriXml(sb, "rtl", f.rtl); }
         sb.Append("</w:rPr>");
     }
 
@@ -975,6 +982,15 @@ public partial class DocxWriter {
                 }
             }
             sb.Append("</w:tabs>");
+        }
+        if (f.kinsoku != DocTriState.Inherit) {
+            DocxWriter.AppendTriXml(sb, "kinsoku", f.kinsoku);
+        }
+        if (f.wordWrap != DocTriState.Inherit) {
+            DocxWriter.AppendTriXml(sb, "wordWrap", f.wordWrap);
+        }
+        if (f.overflowPunct != DocTriState.Inherit) {
+            DocxWriter.AppendTriXml(sb, "overflowPunct", f.overflowPunct);
         }
         if (f.bidi != DocTriState.Inherit) {
             DocxWriter.AppendTriXml(sb, "bidi", f.bidi);

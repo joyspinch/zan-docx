@@ -25,6 +25,12 @@ public class DocParaFormat {
     public DocTriState contextualSpacing;
     // 段落从右到左排版（w:bidi，三态）。
     public DocTriState bidi;
+    // 避头尾禁则（w:kinsoku，三态）。
+    public DocTriState kinsoku;
+    // 英文单词断行（w:wordWrap，三态）。
+    public DocTriState wordWrap;
+    // 标点溢出边界（w:overflowPunct，三态）。
+    public DocTriState overflowPunct;
     // 自定义制表位列表（w:tabs/w:tab/@w:pos，twip，升序；null=未设置）。
     public List<int> tabStopsTwips;
     // 与 tabStopsTwips 等长：对齐方式（"left"/"center"/"right"/"decimal"/"bar"）与引导符（""/"dot"/"hyphen"/"underscore"/"middleDot"/"heavy"）。
@@ -87,6 +93,9 @@ public class DocParaFormat {
         this.widowControl = DocTriState.Inherit;
         this.contextualSpacing = DocTriState.Inherit;
         this.bidi = DocTriState.Inherit;
+        this.kinsoku = DocTriState.Inherit;
+        this.wordWrap = DocTriState.Inherit;
+        this.overflowPunct = DocTriState.Inherit;
         this.tabStopsTwips = null;
         this.tabStopAligns = null;
         this.tabStopLeaders = null;
@@ -160,6 +169,9 @@ public class DocParaFormat {
         if (this.widowControl != DocTriState.Inherit) { return true; }
         if (this.contextualSpacing != DocTriState.Inherit) { return true; }
         if (this.bidi != DocTriState.Inherit) { return true; }
+        if (this.kinsoku != DocTriState.Inherit) { return true; }
+        if (this.wordWrap != DocTriState.Inherit) { return true; }
+        if (this.overflowPunct != DocTriState.Inherit) { return true; }
         if (this.tabStopsTwips != null && this.tabStopsTwips.Count > 0) { return true; }
         if (this.numId != -1 || this.ilvl != -1) { return true; }
         if (this.jc.Length > 0) { return true; }
@@ -189,6 +201,9 @@ public class DocParaFormat {
         if (over.widowControl != DocTriState.Inherit) { this.widowControl = over.widowControl; }
         if (over.contextualSpacing != DocTriState.Inherit) { this.contextualSpacing = over.contextualSpacing; }
         if (over.bidi != DocTriState.Inherit) { this.bidi = over.bidi; }
+        if (over.kinsoku != DocTriState.Inherit) { this.kinsoku = over.kinsoku; }
+        if (over.wordWrap != DocTriState.Inherit) { this.wordWrap = over.wordWrap; }
+        if (over.overflowPunct != DocTriState.Inherit) { this.overflowPunct = over.overflowPunct; }
         if (over.tabStopsTwips != null && over.tabStopsTwips.Count > 0) {
             this.tabStopsTwips = new List<int>();
             this.tabStopAligns = new List<string>();
@@ -246,6 +261,9 @@ public class DocParaFormat {
         f.widowControl = this.widowControl;
         f.contextualSpacing = this.contextualSpacing;
         f.bidi = this.bidi;
+        f.kinsoku = this.kinsoku;
+        f.wordWrap = this.wordWrap;
+        f.overflowPunct = this.overflowPunct;
         if (this.tabStopsTwips != null) {
             f.tabStopsTwips = new List<int>();
             f.tabStopAligns = new List<string>();
@@ -340,6 +358,21 @@ public class DocParaFormat {
 
     public DocParaFormat SetBidi(bool on) {
         this.bidi = on ? DocTriState.On : DocTriState.Off;
+        return this;
+    }
+
+    public DocParaFormat SetKinsoku(bool on) {
+        this.kinsoku = on ? DocTriState.On : DocTriState.Off;
+        return this;
+    }
+
+    public DocParaFormat SetWordWrap(bool on) {
+        this.wordWrap = on ? DocTriState.On : DocTriState.Off;
+        return this;
+    }
+
+    public DocParaFormat SetOverflowPunct(bool on) {
+        this.overflowPunct = on ? DocTriState.On : DocTriState.Off;
         return this;
     }
 }
