@@ -22,6 +22,8 @@ public class DocTableCell {
     public string vAlign;
     // 单元格文字方向（w:tcPr/w:textDirection/@w:val；""|"lrTb"|"tbRl"|"btLr"|"lrTbV"|"tbRlV"|"tbLrV"）。
     public string textDirection;
+    // 禁止单元格内自动换行（w:tcPr/w:noWrap）。
+    public bool noWrap;
 
     // -1 inherits tblCellMar. Preserve extension attributes on round trip.
     public int marginTop = -1;
@@ -48,6 +50,7 @@ public class DocTableCell {
         this.borders = new DocBorderSet();
         this.vAlign = "";
         this.textDirection = "";
+        this.noWrap = false;
     }
 
     // 追加一个文本段落（返回段落供继续设格式/加 run）。

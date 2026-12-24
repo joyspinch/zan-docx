@@ -991,6 +991,9 @@ public partial class DocxReader {
                     if (edge.LocalName() == "left" || edge.LocalName() == "start") { cell.marginLeft = value; }
                     if (edge.LocalName() == "right" || edge.LocalName() == "end") { cell.marginRight = value; }
                 }
+            } else if (ln == "noWrap") {
+                string nw = n.AttrOr("val", "1");
+                cell.noWrap = nw != "0" && nw != "false";
             } else if (ln == "textDirection") {
                 string td = n.AttrOr("val", "");
                 if (td.Length > 0) { cell.textDirection = td; }

@@ -1186,7 +1186,7 @@ public partial class DocxWriter {
         bool hasVA = cell.vAlign != null && cell.vAlign != "";
         bool hasTd = cell.textDirection != null && cell.textDirection != "";
         bool hasCellMar = cell.marginTop >= 0 || cell.marginBottom >= 0 || cell.marginLeft >= 0 || cell.marginRight >= 0;
-        bool needTcPr = cell.width != 0 || cell.widthPct > 0 || cell.span != 1 || cell.vMerge != DocVMerge.None || hasBorders || hasShd || hasTd || hasVA || cell.marginsXml != "" || hasCellMar;
+        bool needTcPr = cell.width != 0 || cell.widthPct > 0 || cell.span != 1 || cell.vMerge != DocVMerge.None || hasBorders || hasShd || cell.noWrap || hasTd || hasVA || cell.marginsXml != "" || hasCellMar;
         if (needTcPr) {
             sb.Append("<w:tcPr>");
             if (cell.width != 0) {
@@ -1216,6 +1216,9 @@ public partial class DocxWriter {
                 sb.Append("<w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"");
                 DocxWriter.AppendHex6(sb, cell.shading);
                 sb.Append("\"/>");
+            }
+            if (cell.noWrap) {
+                sb.Append("<w:noWrap/>");
             }
             if (cell.marginsXml != "") {
                 sb.Append(cell.marginsXml);
