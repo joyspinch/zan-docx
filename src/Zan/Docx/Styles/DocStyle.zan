@@ -3,20 +3,6 @@ using Zan.Office.Core;
 
 namespace Zan.Docx;
 
-// 表格条件格式（w:tblStylePr w:type="firstRow"/"lastRow"/"firstCol"/"lastCol"/"band1Horz"/"band2Horz"/"band1Vert"/"band2Vert"/...）。
-public class DocTableCondStyle {
-    public DocBorderSet borders;
-    public Argb shading;
-    public DocRunFormat runFormat;
-    public DocParaFormat paraFormat;
-
-    public DocTableCondStyle() {
-        this.borders = new DocBorderSet();
-        this.shading = Argb.None();
-        this.runFormat = new DocRunFormat();
-        this.paraFormat = new DocParaFormat();
-    }
-}
 
 // 样式定义（w:style）。格式字段与直接格式同一形态（DocRunFormat/DocParaFormat，
 // 同一套"未设置"哨兵），合并链直接复用 ApplyOver。

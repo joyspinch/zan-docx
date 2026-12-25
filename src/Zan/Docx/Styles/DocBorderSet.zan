@@ -1,0 +1,47 @@
+using Zan.Office.Core;
+namespace Zan.Docx;
+
+// 表格/单元格四边+内框线集合。
+public class DocBorderSet {
+    public DocBorderEdge top;
+    public DocBorderEdge bottom;
+    public DocBorderEdge left;
+    public DocBorderEdge right;
+    public DocBorderEdge insideH;
+    public DocBorderEdge insideV;
+
+    public DocBorderSet() {
+        this.top = new DocBorderEdge();
+        this.bottom = new DocBorderEdge();
+        this.left = new DocBorderEdge();
+        this.right = new DocBorderEdge();
+        this.insideH = new DocBorderEdge();
+        this.insideV = new DocBorderEdge();
+    }
+
+    public bool AnySet() {
+        return this.top.IsSet() || this.bottom.IsSet() || this.left.IsSet()
+            || this.right.IsSet() || this.insideH.IsSet() || this.insideV.IsSet();
+    }
+
+    public DocBorderSet Clone() {
+        DocBorderSet c = new DocBorderSet();
+        c.top = this.top.Clone();
+        c.bottom = this.bottom.Clone();
+        c.left = this.left.Clone();
+        c.right = this.right.Clone();
+        c.insideH = this.insideH.Clone();
+        c.insideV = this.insideV.Clone();
+        return c;
+    }
+
+    public void ApplyOver(DocBorderSet over) {
+        if (over == null) { return; }
+        this.top.ApplyOver(over.top);
+        this.bottom.ApplyOver(over.bottom);
+        this.left.ApplyOver(over.left);
+        this.right.ApplyOver(over.right);
+        this.insideH.ApplyOver(over.insideH);
+        this.insideV.ApplyOver(over.insideV);
+    }
+}
