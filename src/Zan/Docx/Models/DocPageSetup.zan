@@ -24,6 +24,8 @@ public class DocPageSetup {
     public int footerDist;
     // 装订线（w:pgMar w:gutter，twip；默认 0）。
     public int gutter;
+    // 对称页边距（settings.xml/w:mirrorMargins：偶数页左右/内外边距互换，装订线位于内侧）。
+    public bool mirrorMargins;
     // 页面分栏（w:sectPr/w:cols）：栏数（1..4）、栏间距（twip，默认 720=12.7mm）、栏间分隔线。
     public int colNum;
     public int colSpace;
@@ -63,6 +65,7 @@ public class DocPageSetup {
         this.headerDist = 720;
         this.footerDist = 720;
         this.gutter = 0;
+        this.mirrorMargins = false;
         this.colNum = 1;
         this.colSpace = 720;
         this.colSep = false;
@@ -93,6 +96,7 @@ public class DocPageSetup {
         c.headerDist = this.headerDist;
         c.footerDist = this.footerDist;
         c.gutter = this.gutter;
+        c.mirrorMargins = this.mirrorMargins;
         c.colNum = this.colNum;
         c.colSpace = this.colSpace;
         c.colSep = this.colSep;
@@ -110,6 +114,24 @@ public class DocPageSetup {
         c.extraPreTitlePg = this.extraPreTitlePg;
         c.extraTail = this.extraTail;
         return c;
+    }
+
+    // 0-based 页序号的有效左边距（twip）：启用对称页边距时偶数页（页2/4/6…）取外边距 marginRight。
+    public int EffectiveMarginLeft(int zeroBasedPageIdx) {
+        int g = this.gutter > 0 ? this.gutter : 0;
+        if (this.mirrorMargins && zeroBasedPageIdx >= 0 && (zeroBasedPageIdx % 2 == 1)) {
+            return this.marginRight;
+        }
+        return this.marginLeft + g;
+    }
+
+    // 0-based 页序号的有效右边距（twip）：启用对称页边距时偶数页（页2/4/6…）取内边距 marginLeft + gutter。
+    public int EffectiveMarginRight(int zeroBasedPageIdx) {
+        int g = this.gutter > 0 ? this.gutter : 0;
+        if (this.mirrorMargins && zeroBasedPageIdx >= 0 && (zeroBasedPageIdx % 2 == 1)) {
+            return this.marginLeft + g;
+        }
+        return this.marginRight;
     }
 
     // 按 pgNumStart 与 pgNumFmt 格式化 0-based 页序号。

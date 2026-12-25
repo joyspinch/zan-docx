@@ -1788,12 +1788,21 @@ public partial class DocxWriter {
         return raw.IndexOf("displayBackgroundShape") >= 0;
     }
 
-    private string SettingsXml(bool evenAndOdd, bool displayBgShape) {
+    private static bool SettingsHasMirrorMargins(byte[] origBytes) {
+        if (origBytes == null || origBytes.Length == 0) { return false; }
+        string raw = Encoding.GetString(origBytes);
+        return raw.IndexOf("mirrorMargins") >= 0;
+    }
+
+    private string SettingsXml(bool evenAndOdd, bool displayBgShape, bool mirrorMargins) {
         StringBuilder sb = new StringBuilder();
         sb.Append(DocxWriter.Head());
         sb.Append("<w:settings xmlns:w=\"" + DocxWriter.Wns() + "\">");
         if (displayBgShape) {
             sb.Append("<w:displayBackgroundShape/>");
+        }
+        if (mirrorMargins) {
+            sb.Append("<w:mirrorMargins/>");
         }
         if (evenAndOdd) {
             sb.Append("<w:evenAndOddHeaders/>");
@@ -1806,6 +1815,15 @@ public partial class DocxWriter {
         return ln == "writeProtection" || ln == "view" || ln == "zoom"
             || ln == "removePersonalInformation" || ln == "removeDateAndTime"
             || ln == "doNotDisplayPageBoundaries";
+    }
+
+    private static bool IsBeforeMirrorMargins(string ln) {
+        return ln == "writeProtection" || ln == "view" || ln == "zoom"
+            || ln == "removePersonalInformation" || ln == "removeDateAndTime"
+            || ln == "doNotDisplayPageBoundaries" || ln == "displayBackgroundShape"
+            || ln == "printPostScriptOverText" || ln == "printFractionalCharacterWidth"
+            || ln == "printFormsData" || ln == "embedTrueTypeFonts"
+            || ln == "embedSystemFonts" || ln == "saveSubsetFonts" || ln == "saveFormsData";
     }
 
     private static bool IsBeforeEvenAndOddHeaders(string ln) {
@@ -1830,9 +1848,9 @@ public partial class DocxWriter {
             || ln == "clickAndTypeStyle" || ln == "defaultTableStyle";
     }
 
-    private string UpdateSettingsXml(byte[] origBytes, bool evenAndOdd, bool displayBgShape) {
+    private string UpdateSettingsXml(byte[] origBytes, bool evenAndOdd, bool displayBgShape, bool mirrorMargins) {
         if (origBytes == null || origBytes.Length == 0) {
-            return this.SettingsXml(evenAndOdd, displayBgShape);
+            return this.SettingsXml(evenAndOdd, displayBgShape, mirrorMargins);
         }
         string raw = Encoding.GetString(origBytes);
         XmlDocument xd = null;
@@ -1847,7 +1865,7 @@ public partial class DocxWriter {
                 List<XmlNode> kids = root.ElementChildren();
                 for (int i = kids.Count - 1; i >= 0; i = i - 1) {
                     string ln = XmlNode.LocalNameOf(kids[i].name);
-                    if (ln == "evenAndOddHeaders" || ln == "displayBackgroundShape") {
+                    if (ln == "evenAndOddHeaders" || ln == "displayBackgroundShape" || ln == "mirrorMargins") {
                         root.children.Remove(kids[i]);
                     }
                 }
@@ -1861,6 +1879,17 @@ public partial class DocxWriter {
                         }
                     }
                     root.children.Insert(bgIdx, bgNode);
+                }
+                if (mirrorMargins) {
+                    XmlNode mmNode = XmlNode.NewElement("w:mirrorMargins");
+                    int mmIdx = 0;
+                    for (int i = 0; i < root.children.Count; i = i + 1) {
+                        XmlNode ch = root.children[i];
+                        if (ch.kind == 0 && DocxWriter.IsBeforeMirrorMargins(XmlNode.LocalNameOf(ch.name))) {
+                            mmIdx = i + 1;
+                        }
+                    }
+                    root.children.Insert(mmIdx, mmNode);
                 }
                 if (evenAndOdd) {
                     XmlNode en = XmlNode.NewElement("w:evenAndOddHeaders");
@@ -1876,7 +1905,7 @@ public partial class DocxWriter {
                 return xd.ToXml();
             }
         }
-        return this.SettingsXml(evenAndOdd, displayBgShape);
+        return this.SettingsXml(evenAndOdd, displayBgShape, mirrorMargins);
     }
 
     private void AppendImageContentDefaults(StringBuilder sb, List<DocImageAsset> imgs) {

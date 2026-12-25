@@ -348,6 +348,11 @@ public partial class DocxReader {
             string v = eo.AttrOr("val", "1");
             doc.page.evenAndOddHeaders = (v != "0" && v != "false");
         }
+        XmlNode mm = sroot.Element("mirrorMargins");
+        if (mm != null) {
+            string mv = mm.AttrOr("val", "1");
+            doc.page.mirrorMargins = (mv != "0" && mv != "false");
+        }
     }
 
     private string ReadHeaderPartText(string docPath, Dictionary<string, DocxRel> rels, string rid, DocDocument doc, bool checkWm) {
