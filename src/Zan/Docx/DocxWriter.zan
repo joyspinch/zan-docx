@@ -201,7 +201,8 @@ public partial class DocxWriter {
         bool hasComments = doc.comments != null && doc.comments.Count > 0;
         bool hasFootnotes = doc.footnotes != null && doc.footnotes.Count > 0;
         bool hasEndnotes = doc.endnotes != null && doc.endnotes.Count > 0;
-        bool hasSettings = doc.page.evenAndOddHeaders;
+        bool hasBgColor = DocDocument.NormalizeHexColor(doc.pageBgColor).Length == 6;
+        bool hasSettings = doc.page.evenAndOddHeaders || hasBgColor;
         this.emitComments = hasComments;
         this.emitFootnotes = hasFootnotes;
         this.emitEndnotes = hasEndnotes;
@@ -260,7 +261,7 @@ public partial class DocxWriter {
             entries.Add(new ZipEntry("word/endnotes.xml", Encoding.GetBytes(this.EndnotesXml(doc))));
         }
         if (hasSettings) {
-            entries.Add(new ZipEntry("word/settings.xml", Encoding.GetBytes(this.SettingsXml(doc.page.evenAndOddHeaders))));
+            entries.Add(new ZipEntry("word/settings.xml", Encoding.GetBytes(this.SettingsXml(doc.page.evenAndOddHeaders, hasBgColor))));
         }
         if (doc.images != null) {
             for (int i = 0; i < doc.images.Count; i = i + 1) {
@@ -345,7 +346,9 @@ public partial class DocxWriter {
         bool hasNewFtr = rebuildHF && doc.footerText != null && doc.footerText.Length > 0;
         bool hasNewFtrFirst = rebuildHF && doc.page.differentFirstPage && doc.footerFirstText != null && doc.footerFirstText.Length > 0;
         bool hasNewFtrEven = rebuildHF && doc.page.evenAndOddHeaders && doc.footerEvenText != null && doc.footerEvenText.Length > 0;
-        bool rebuildSettings = rebuildHF && (doc.page.evenAndOddHeaders || pkg.HasPart("word/settings.xml"));
+        bool hasBgColor = DocDocument.NormalizeHexColor(doc.pageBgColor).Length == 6;
+        bool origHasBgShape = pkg.HasPart("word/settings.xml") && DocxWriter.SettingsHasBgShape(pkg.PartBytes("word/settings.xml"));
+        bool rebuildSettings = (rebuildHF && (doc.page.evenAndOddHeaders || pkg.HasPart("word/settings.xml"))) || hasBgColor || origHasBgShape;
         bool rebuildComments = doc.commentsModified;
         bool hasNewComments = rebuildComments && doc.comments != null && doc.comments.Count > 0;
         this.emitComments = hasNewComments;
@@ -464,7 +467,7 @@ public partial class DocxWriter {
         if (rebuildSettings) {
             byte[] origSet = pkg.PartBytes("word/settings.xml");
             entries.Add(new ZipEntry("word/settings.xml", Encoding.GetBytes(
-                this.UpdateSettingsXml(origSet, doc.page.evenAndOddHeaders))));
+                this.UpdateSettingsXml(origSet, doc.page.evenAndOddHeaders, hasBgColor))));
         }
         if (hasNewComments) {
             entries.Add(new ZipEntry("word/comments.xml", Encoding.GetBytes(this.CommentsXml(doc))));
@@ -812,6 +815,12 @@ public partial class DocxWriter {
             if (!hasPic) { sb.Append(" xmlns:pic=\"http://schemas.openxmlformats.org/drawingml/2006/picture\""); }
         }
         sb.Append(">");
+        string bgHex = DocDocument.NormalizeHexColor(doc.pageBgColor);
+        if (bgHex.Length == 6) {
+            sb.Append("<w:background w:color=\"");
+            sb.Append(bgHex);
+            sb.Append("\"/>");
+        }
         sb.Append("<w:body>");
         this.WriteBodyBlocks(sb, doc, true);
         this.SectPrXml(sb, doc.page);
@@ -1038,7 +1047,14 @@ public partial class DocxWriter {
         if (DocxWriter.DocHasMath(doc)) {
             sb.Append(" xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\"");
         }
-        sb.Append("><w:body>");
+        sb.Append(">");
+        string bgHex = DocDocument.NormalizeHexColor(doc.pageBgColor);
+        if (bgHex.Length == 6) {
+            sb.Append("<w:background w:color=\"");
+            sb.Append(bgHex);
+            sb.Append("\"/>");
+        }
+        sb.Append("<w:body>");
         this.WriteBodyBlocks(sb, doc, false);
         this.SectPrXml(sb, doc.page);
         sb.Append("</w:body></w:document>");

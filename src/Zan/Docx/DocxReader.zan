@@ -192,6 +192,15 @@ public partial class DocxReader {
             }
         }
 
+        // 5b) 文档页面背景色（<w:background w:color="RRGGBB"/>）。
+        XmlNode bgEl = docRoot.Element("background");
+        if (bgEl != null) {
+            string bgHex = DocDocument.NormalizeHexColor(bgEl.AttrOr("color", ""));
+            if (bgHex.Length == 6) {
+                doc.pageBgColor = bgHex;
+            }
+        }
+
         // 6) body 块级遍历。
         XmlNode body = docRoot.Element("body");
         if (body == null) {

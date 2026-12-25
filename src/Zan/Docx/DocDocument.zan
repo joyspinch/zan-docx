@@ -30,6 +30,7 @@ public class DocDocument {
     public string watermarkText;
     public string watermarkColor;
     public bool watermarkDiagonal;
+    public string pageBgColor;
     public bool headerFooterModified;
     // 批注与修订记录。
     public List<DocComment> comments;
@@ -59,6 +60,7 @@ public class DocDocument {
         this.watermarkText = "";
         this.watermarkColor = "D1D5DB";
         this.watermarkDiagonal = true;
+        this.pageBgColor = "";
         this.headerFooterModified = false;
         this.comments = new List<DocComment>();
         this.commentsModified = false;
@@ -68,6 +70,20 @@ public class DocDocument {
         this.footnotesModified = false;
         this.endnotes = new List<DocEndnote>();
         this.endnotesModified = false;
+    }
+
+    public static string NormalizeHexColor(string raw) {
+        if (raw == null) { return ""; }
+        string s = raw.Trim();
+        if (s.StartsWith("#")) { s = s.Substring(1); }
+        if (s.Length != 6) { return ""; }
+        string up = s.ToUpper();
+        for (int i = 0; i < 6; i = i + 1) {
+            int ch = (int)up[i];
+            bool ok = (ch >= 48 && ch <= 57) || (ch >= 65 && ch <= 70);
+            if (!ok) { return ""; }
+        }
+        return up;
     }
 
     // 段落总数（不含表格内的段落）。

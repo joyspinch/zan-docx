@@ -1782,15 +1782,30 @@ public partial class DocxWriter {
         return sb.ToString();
     }
 
-    private string SettingsXml(bool evenAndOdd) {
+    private static bool SettingsHasBgShape(byte[] origBytes) {
+        if (origBytes == null || origBytes.Length == 0) { return false; }
+        string raw = Encoding.GetString(origBytes);
+        return raw.IndexOf("displayBackgroundShape") >= 0;
+    }
+
+    private string SettingsXml(bool evenAndOdd, bool displayBgShape) {
         StringBuilder sb = new StringBuilder();
         sb.Append(DocxWriter.Head());
         sb.Append("<w:settings xmlns:w=\"" + DocxWriter.Wns() + "\">");
+        if (displayBgShape) {
+            sb.Append("<w:displayBackgroundShape/>");
+        }
         if (evenAndOdd) {
             sb.Append("<w:evenAndOddHeaders/>");
         }
         sb.Append("</w:settings>");
         return sb.ToString();
+    }
+
+    private static bool IsBeforeDisplayBgShape(string ln) {
+        return ln == "writeProtection" || ln == "view" || ln == "zoom"
+            || ln == "removePersonalInformation" || ln == "removeDateAndTime"
+            || ln == "doNotDisplayPageBoundaries";
     }
 
     private static bool IsBeforeEvenAndOddHeaders(string ln) {
@@ -1815,9 +1830,9 @@ public partial class DocxWriter {
             || ln == "clickAndTypeStyle" || ln == "defaultTableStyle";
     }
 
-    private string UpdateSettingsXml(byte[] origBytes, bool evenAndOdd) {
+    private string UpdateSettingsXml(byte[] origBytes, bool evenAndOdd, bool displayBgShape) {
         if (origBytes == null || origBytes.Length == 0) {
-            return this.SettingsXml(evenAndOdd);
+            return this.SettingsXml(evenAndOdd, displayBgShape);
         }
         string raw = Encoding.GetString(origBytes);
         XmlDocument xd = null;
@@ -1831,9 +1846,21 @@ public partial class DocxWriter {
             if (root != null) {
                 List<XmlNode> kids = root.ElementChildren();
                 for (int i = kids.Count - 1; i >= 0; i = i - 1) {
-                    if (XmlNode.LocalNameOf(kids[i].name) == "evenAndOddHeaders") {
+                    string ln = XmlNode.LocalNameOf(kids[i].name);
+                    if (ln == "evenAndOddHeaders" || ln == "displayBackgroundShape") {
                         root.children.Remove(kids[i]);
                     }
+                }
+                if (displayBgShape) {
+                    XmlNode bgNode = XmlNode.NewElement("w:displayBackgroundShape");
+                    int bgIdx = 0;
+                    for (int i = 0; i < root.children.Count; i = i + 1) {
+                        XmlNode ch = root.children[i];
+                        if (ch.kind == 0 && DocxWriter.IsBeforeDisplayBgShape(XmlNode.LocalNameOf(ch.name))) {
+                            bgIdx = i + 1;
+                        }
+                    }
+                    root.children.Insert(bgIdx, bgNode);
                 }
                 if (evenAndOdd) {
                     XmlNode en = XmlNode.NewElement("w:evenAndOddHeaders");
@@ -1849,7 +1876,7 @@ public partial class DocxWriter {
                 return xd.ToXml();
             }
         }
-        return this.SettingsXml(evenAndOdd);
+        return this.SettingsXml(evenAndOdd, displayBgShape);
     }
 
     private void AppendImageContentDefaults(StringBuilder sb, List<DocImageAsset> imgs) {
