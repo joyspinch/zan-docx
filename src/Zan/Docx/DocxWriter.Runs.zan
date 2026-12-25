@@ -500,6 +500,10 @@ public partial class DocxWriter {
         if (text.IndexOf("{NUMPAGES}") >= 0) { return true; }
         if (text.IndexOf("{DATE}") >= 0) { return true; }
         if (text.IndexOf("{TIME}") >= 0) { return true; }
+        if (text.IndexOf("{TITLE}") >= 0) { return true; }
+        if (text.IndexOf("{AUTHOR}") >= 0) { return true; }
+        if (text.IndexOf("{SUBJECT}") >= 0) { return true; }
+        if (text.IndexOf("{FILENAME}") >= 0) { return true; }
         return false;
     }
 
@@ -508,9 +512,18 @@ public partial class DocxWriter {
         instr = "";
         fallback = "";
         if (text == null || startAt >= text.Length) { return ""; }
-        string[] toks = new string[] { "{PAGE}", "{PAGES}", "{NUMPAGES}", "{DATE}", "{TIME}" };
-        string[] instrs = new string[] { " PAGE ", " NUMPAGES ", " NUMPAGES ", " DATE ", " TIME " };
-        string[] fbs = new string[] { "1", "1", "1", "2026-01-01", "00:00" };
+        string[] toks = new string[] {
+            "{PAGE}", "{PAGES}", "{NUMPAGES}", "{DATE}", "{TIME}",
+            "{TITLE}", "{AUTHOR}", "{SUBJECT}", "{FILENAME}"
+        };
+        string[] instrs = new string[] {
+            " PAGE ", " NUMPAGES ", " NUMPAGES ", " DATE ", " TIME ",
+            " TITLE ", " AUTHOR ", " SUBJECT ", " FILENAME "
+        };
+        string[] fbs = new string[] {
+            "1", "1", "1", "2026-01-01", "00:00",
+            "", "", "", ""
+        };
         string best = "";
         for (int ti = 0; ti < toks.Length; ti = ti + 1) {
             int p = text.IndexOf(toks[ti], startAt);

@@ -42,6 +42,12 @@ public class DocDocument {
     public bool footnotesModified;
     public List<DocEndnote> endnotes;
     public bool endnotesModified;
+    // 核心文档属性（docProps/core.xml：dc:title / dc:creator / dc:subject）与源文件路径（供 {TITLE}/{AUTHOR}/{SUBJECT}/{FILENAME} 域展开）。
+    public string docTitle;
+    public string docAuthor;
+    public string docSubject;
+    public bool corePropsModified;
+    public string sourceFilePath;
     internal DocxPackage sourcePackage;
 
     public DocDocument() {
@@ -70,6 +76,26 @@ public class DocDocument {
         this.footnotesModified = false;
         this.endnotes = new List<DocEndnote>();
         this.endnotesModified = false;
+        this.docTitle = "";
+        this.docAuthor = "";
+        this.docSubject = "";
+        this.corePropsModified = false;
+        this.sourceFilePath = "";
+    }
+
+    public bool HasCoreProps() {
+        return (this.docTitle != null && this.docTitle.Length > 0)
+            || (this.docAuthor != null && this.docAuthor.Length > 0)
+            || (this.docSubject != null && this.docSubject.Length > 0);
+    }
+
+    public string DisplayFileName() {
+        if (this.sourceFilePath == null || this.sourceFilePath.Length == 0) { return ""; }
+        int slash = this.sourceFilePath.LastIndexOf("/");
+        int back = this.sourceFilePath.LastIndexOf("\\");
+        int cut = slash > back ? slash : back;
+        if (cut < 0) { return this.sourceFilePath; }
+        return cut + 1 < this.sourceFilePath.Length ? this.sourceFilePath.Substring(cut + 1) : "";
     }
 
     public static string NormalizeHexColor(string raw) {

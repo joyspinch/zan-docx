@@ -220,11 +220,12 @@ public partial class DocxWriter {
         if (hasEndnotes) { this.endnotesRid = "rId" + nextRid.ToString(); nextRid = nextRid + 1; }
         string settingsRid = "";
         if (hasSettings) { settingsRid = "rId" + nextRid.ToString(); nextRid = nextRid + 1; }
+        bool hasCoreProps = doc.HasCoreProps();
 
         entries.Add(new ZipEntry("[Content_Types].xml", Encoding.GetBytes(
             this.ContentTypesXml(doc, hasNumbering, hasHeader, hasHeaderFirst, hasHeaderEven,
-                hasFooter, hasFooterFirst, hasFooterEven, hasComments, hasFootnotes, hasEndnotes, hasSettings))));
-        entries.Add(new ZipEntry("_rels/.rels", Encoding.GetBytes(this.RootRelsXml())));
+                hasFooter, hasFooterFirst, hasFooterEven, hasComments, hasFootnotes, hasEndnotes, hasSettings, hasCoreProps))));
+        entries.Add(new ZipEntry("_rels/.rels", Encoding.GetBytes(this.RootRelsXml(hasCoreProps))));
         entries.Add(new ZipEntry("word/_rels/document.xml.rels", Encoding.GetBytes(
             this.DocumentRelsXml(doc, hasNumbering, hasHeader, hasHeaderFirst, hasHeaderEven,
                 hasFooter, hasFooterFirst, hasFooterEven, hasComments, hasFootnotes, hasEndnotes, settingsRid))));
@@ -262,6 +263,9 @@ public partial class DocxWriter {
         }
         if (hasSettings) {
             entries.Add(new ZipEntry("word/settings.xml", Encoding.GetBytes(this.SettingsXml(doc.page.evenAndOddHeaders, hasBgColor, doc.page.mirrorMargins))));
+        }
+        if (hasCoreProps) {
+            entries.Add(new ZipEntry("docProps/core.xml", Encoding.GetBytes(this.CorePropsXml(doc))));
         }
         if (doc.images != null) {
             for (int i = 0; i < doc.images.Count; i = i + 1) {
@@ -413,6 +417,10 @@ public partial class DocxWriter {
         if (rebuildEndnotes) {
             excluded["word/endnotes.xml"] = true;
         }
+        bool rebuildCoreProps = doc.corePropsModified || (doc.HasCoreProps() && !pkg.HasPart("docProps/core.xml"));
+        if (rebuildCoreProps) {
+            excluded["docProps/core.xml"] = true;
+        }
         for (int i = 0; i < newImages.Count; i = i + 1) {
             excluded[newImages[i].partName] = true;
         }
@@ -423,12 +431,12 @@ public partial class DocxWriter {
         // c) [Content_Types].xml：重生成 + 合并透传部件条目。
         string ctXml = this.ContentTypesXmlWithPackage(pkg, doc, hasNumbering,
             hasNewHdr, hasNewHdrFirst, hasNewHdrEven, hasNewFtr, hasNewFtrFirst, hasNewFtrEven,
-            rebuildSettings, hasNewComments, hasNewFootnotes, hasNewEndnotes, newImages);
+            rebuildSettings, hasNewComments, hasNewFootnotes, hasNewEndnotes, rebuildCoreProps, newImages);
         ctXml = pkg.MergeContentTypes(ctXml, passthrough, this.warnings);
         entries.Add(new ZipEntry(pkg.contentTypesPath, Encoding.GetBytes(ctXml)));
 
         // d) _rels/.rels：主部件关系 + 原根关系（docProps/thumbnail）合并。
-        entries.Add(new ZipEntry(pkg.rootRelsPath, Encoding.GetBytes(this.RootRelsXmlWithPackage(pkg))));
+        entries.Add(new ZipEntry(pkg.rootRelsPath, Encoding.GetBytes(this.RootRelsXmlWithPackage(pkg, rebuildCoreProps))));
 
         // e) word/_rels/document.xml.rels：原关系全留（r:id 必须保持）+ 补建模部件关系。
         entries.Add(new ZipEntry(pkg.documentRelsPath, Encoding.GetBytes(
@@ -479,6 +487,9 @@ public partial class DocxWriter {
         if (hasNewEndnotes) {
             entries.Add(new ZipEntry("word/endnotes.xml", Encoding.GetBytes(this.EndnotesXml(doc))));
         }
+        if (rebuildCoreProps) {
+            entries.Add(new ZipEntry("docProps/core.xml", Encoding.GetBytes(this.CorePropsXml(doc))));
+        }
         for (int i = 0; i < newImages.Count; i = i + 1) {
             entries.Add(new ZipEntry(newImages[i].partName, newImages[i].data));
         }
@@ -501,7 +512,7 @@ public partial class DocxWriter {
         bool hasNewHdr, bool hasNewHdrFirst, bool hasNewHdrEven,
         bool hasNewFtr, bool hasNewFtrFirst, bool hasNewFtrEven,
         bool rebuildSettings, bool hasNewComments, bool hasNewFootnotes, bool hasNewEndnotes,
-        List<DocImageAsset> newImages) {
+        bool rebuildCoreProps, List<DocImageAsset> newImages) {
         StringBuilder sb = new StringBuilder();
         sb.Append(DocxWriter.Head());
         sb.Append("<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">");
@@ -546,13 +557,16 @@ public partial class DocxWriter {
         if (hasNewEndnotes) {
             sb.Append("<Override PartName=\"/word/endnotes.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.endnotes+xml\"/>");
         }
+        if (rebuildCoreProps) {
+            sb.Append("<Override PartName=\"/docProps/core.xml\" ContentType=\"application/vnd.openxmlformats-package.core-properties+xml\"/>");
+        }
         sb.Append("</Types>");
         return sb.ToString();
     }
 
     // _rels/.rels（透传路径）：主部件关系 + 原根关系（docProps/thumbnail）。
     // 根关系的 id 不被任何部件引用，可安全重编号为 rId2 起（避免与 rId1 撞号）。
-    private string RootRelsXmlWithPackage(DocxPackage pkg) {
+    private string RootRelsXmlWithPackage(DocxPackage pkg, bool rebuildCoreProps) {
         List<OoxmlRelEntry> orig = OoxmlPackage.ParseRels(pkg.PartBytes(pkg.rootRelsPath));
         StringBuilder sb = new StringBuilder();
         sb.Append(DocxWriter.Head());
@@ -564,6 +578,7 @@ public partial class DocxWriter {
             for (int i = 0; i < orig.Count; i = i + 1) {
                 OoxmlRelEntry rel = orig[i];
                 if (rel.tail == "officeDocument") { continue; }
+                if (rebuildCoreProps && rel.tail == "core-properties") { continue; }
                 if (rel.mode != "External") {
                     string target = OoxmlPackage.ResolveTarget("", rel.target);
                     if (!pkg.HasPart(target)) {
@@ -574,6 +589,9 @@ public partial class DocxWriter {
                 this.AppendRelXml(sb, "rId" + next.ToString(), rel);
                 next = next + 1;
             }
+        }
+        if (rebuildCoreProps) {
+            sb.Append("<Relationship Id=\"rId" + next.ToString() + "\" Type=\"http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties\" Target=\"docProps/core.xml\"/>");
         }
         sb.Append("</Relationships>");
         return sb.ToString();
@@ -839,10 +857,33 @@ public partial class DocxWriter {
         return "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
     }
 
+    private string CorePropsXml(DocDocument doc) {
+        StringBuilder sb = new StringBuilder();
+        sb.Append(DocxWriter.Head());
+        sb.Append("<cp:coreProperties xmlns:cp=\"http://schemas.openxmlformats.org/package/2006/metadata/core-properties\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\">");
+        if (doc != null && doc.docTitle != null && doc.docTitle.Length > 0) {
+            sb.Append("<dc:title>");
+            sb.Append(DocxWriter.EscAttrV(doc.docTitle));
+            sb.Append("</dc:title>");
+        }
+        if (doc != null && doc.docSubject != null && doc.docSubject.Length > 0) {
+            sb.Append("<dc:subject>");
+            sb.Append(DocxWriter.EscAttrV(doc.docSubject));
+            sb.Append("</dc:subject>");
+        }
+        if (doc != null && doc.docAuthor != null && doc.docAuthor.Length > 0) {
+            sb.Append("<dc:creator>");
+            sb.Append(DocxWriter.EscAttrV(doc.docAuthor));
+            sb.Append("</dc:creator>");
+        }
+        sb.Append("</cp:coreProperties>");
+        return sb.ToString();
+    }
+
     private string ContentTypesXml(DocDocument doc, bool hasNumbering,
         bool hasHeader, bool hasHeaderFirst, bool hasHeaderEven,
         bool hasFooter, bool hasFooterFirst, bool hasFooterEven,
-        bool hasComments, bool hasFootnotes, bool hasEndnotes, bool hasSettings) {
+        bool hasComments, bool hasFootnotes, bool hasEndnotes, bool hasSettings, bool hasCoreProps) {
         StringBuilder sb = new StringBuilder();
         sb.Append(DocxWriter.Head());
         sb.Append("<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">");
@@ -884,15 +925,21 @@ public partial class DocxWriter {
         if (hasSettings) {
             sb.Append("<Override PartName=\"/word/settings.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml\"/>");
         }
+        if (hasCoreProps) {
+            sb.Append("<Override PartName=\"/docProps/core.xml\" ContentType=\"application/vnd.openxmlformats-package.core-properties+xml\"/>");
+        }
         sb.Append("</Types>");
         return sb.ToString();
     }
 
-    private string RootRelsXml() {
+    private string RootRelsXml(bool hasCoreProps) {
         StringBuilder sb = new StringBuilder();
         sb.Append(DocxWriter.Head());
         sb.Append("<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">");
         sb.Append("<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"word/document.xml\"/>");
+        if (hasCoreProps) {
+            sb.Append("<Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties\" Target=\"docProps/core.xml\"/>");
+        }
         sb.Append("</Relationships>");
         return sb.ToString();
     }

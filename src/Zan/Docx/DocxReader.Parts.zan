@@ -355,6 +355,28 @@ public partial class DocxReader {
         }
     }
 
+    private void LoadCoreProps(DocDocument doc) {
+        if (this.FindEntry("docProps/core.xml") == null) { return; }
+        XmlDocument cd = this.TryLoadXml("docProps/core.xml", false);
+        XmlNode croot = cd != null ? cd.RootElement() : null;
+        if (croot == null) { return; }
+        XmlNode tNode = croot.Element("title");
+        if (tNode != null) {
+            string t = tNode.InnerText();
+            if (t != null) { doc.docTitle = t; }
+        }
+        XmlNode aNode = croot.Element("creator");
+        if (aNode != null) {
+            string a = aNode.InnerText();
+            if (a != null) { doc.docAuthor = a; }
+        }
+        XmlNode sNode = croot.Element("subject");
+        if (sNode != null) {
+            string s = sNode.InnerText();
+            if (s != null) { doc.docSubject = s; }
+        }
+    }
+
     private string ReadHeaderPartText(string docPath, Dictionary<string, DocxRel> rels, string rid, DocDocument doc, bool checkWm) {
         if (rid == null || rid == "") { return ""; }
         DocxRel r = null;
