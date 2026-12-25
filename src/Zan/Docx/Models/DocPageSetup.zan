@@ -172,9 +172,10 @@ public class DocPageSetup {
         return w > 360 ? w : 360;
     }
 
-    // 正文可用宽（twip）——波次 3 排版接入时减去页边距即排版盒宽。
+    // 正文可用宽（twip）——扣除左右页边距与装订线（w:gutter）。
     public int ContentWidth() {
-        int w = this.pageW - this.marginLeft - this.marginRight;
+        int g = this.gutter > 0 ? this.gutter : 0;
+        int w = this.pageW - this.marginLeft - g - this.marginRight;
         if (w < 0) { w = 0; }
         return w;
     }
