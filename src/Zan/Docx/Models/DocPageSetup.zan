@@ -44,6 +44,11 @@ public class DocPageSetup {
     public int pgNumStart;
     // 页面垂直对齐（w:sectPr/w:vAlign：""|"top"|"center"|"bottom"|"both"）。
     public string vAlign;
+    // 行号（w:sectPr/w:lnNumType：restart=""|"continuous"|"newPage"|"newSection"，countBy>=1，start>=1，distance twip）。
+    public string lineNumRestart;
+    public int lineNumCountBy;
+    public int lineNumStart;
+    public int lineNumDistance;
     // sectPr 未建模子元素的原文按 CT_SectPr Schema 顺序分四档留存：
     //   extraHead（pgSz 之前：headerReference/footerReference/footnotePr/endnotePr/type）
     //   extraPreCols（pgMar 之后、cols 之前：paperSrc/lnNumType）
@@ -78,6 +83,10 @@ public class DocPageSetup {
         this.pgNumFmt = "";
         this.pgNumStart = -1;
         this.vAlign = "";
+        this.lineNumRestart = "";
+        this.lineNumCountBy = 1;
+        this.lineNumStart = 1;
+        this.lineNumDistance = 360;
         this.extraHead = "";
         this.extraPreCols = "";
         this.extraPreTitlePg = "";
@@ -109,11 +118,19 @@ public class DocPageSetup {
         c.pgNumFmt = this.pgNumFmt;
         c.pgNumStart = this.pgNumStart;
         c.vAlign = this.vAlign;
+        c.lineNumRestart = this.lineNumRestart;
+        c.lineNumCountBy = this.lineNumCountBy;
+        c.lineNumStart = this.lineNumStart;
+        c.lineNumDistance = this.lineNumDistance;
         c.extraHead = this.extraHead;
         c.extraPreCols = this.extraPreCols;
         c.extraPreTitlePg = this.extraPreTitlePg;
         c.extraTail = this.extraTail;
         return c;
+    }
+
+    public bool HasLineNumbers() {
+        return this.lineNumRestart != null && this.lineNumRestart.Length > 0;
     }
 
     // 0-based 页序号的有效左边距（twip）：启用对称页边距时偶数页（页2/4/6…）取外边距 marginRight。

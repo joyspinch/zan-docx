@@ -1460,6 +1460,24 @@ public partial class DocxWriter {
             DocxWriter.WriteBorderEdgeXml(sb, "right", page.pageBorders.right);
             sb.Append("</w:pgBorders>");
         }
+        if (page.HasLineNumbers()) {
+            sb.Append("<w:lnNumType w:countBy=\"");
+            sb.Append((page.lineNumCountBy >= 1 ? page.lineNumCountBy : 1).ToString());
+            sb.Append("\"");
+            if (page.lineNumStart > 1) {
+                sb.Append(" w:start=\"");
+                sb.Append(page.lineNumStart.ToString());
+                sb.Append("\"");
+            }
+            if (page.lineNumDistance >= 0 && page.lineNumDistance != 360) {
+                sb.Append(" w:distance=\"");
+                sb.Append(page.lineNumDistance.ToString());
+                sb.Append("\"");
+            }
+            sb.Append(" w:restart=\"");
+            DocxWriter.AppendEscAttr(sb, page.lineNumRestart);
+            sb.Append("\"/>");
+        }
         if ((page.pgNumFmt != null && page.pgNumFmt.Length > 0) || page.pgNumStart >= 0) {
             sb.Append("<w:pgNumType");
             if (page.pgNumFmt != null && page.pgNumFmt.Length > 0) {

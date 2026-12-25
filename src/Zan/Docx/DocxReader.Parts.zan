@@ -1090,7 +1090,28 @@ public partial class DocxReader {
                     page.extraHead = page.extraHead + DocxReader.RawXml(n);
                 } else if (l2 == "footnotePr" || l2 == "endnotePr" || l2 == "type") {
                     page.extraHead = page.extraHead + DocxReader.RawXml(n);
-                } else if (l2 == "paperSrc" || l2 == "lnNumType") {
+                } else if (l2 == "lnNumType") {
+                    string rst = n.AttrOr("restart", "");
+                    page.lineNumRestart = (rst == "continuous" || rst == "newSection" || rst == "newPage") ? rst : "newPage";
+                    int cb = 1;
+                    if (DocxXml.TryParseInt(n.AttrOr("countBy", ""), out cb) && cb >= 1) {
+                        page.lineNumCountBy = cb;
+                    } else {
+                        page.lineNumCountBy = 1;
+                    }
+                    int st = 1;
+                    if (DocxXml.TryParseInt(n.AttrOr("start", ""), out st) && st >= 1) {
+                        page.lineNumStart = st;
+                    } else {
+                        page.lineNumStart = 1;
+                    }
+                    int dist = 360;
+                    if (DocxXml.TryParseInt(n.AttrOr("distance", ""), out dist) && dist >= 0) {
+                        page.lineNumDistance = dist;
+                    } else {
+                        page.lineNumDistance = 360;
+                    }
+                } else if (l2 == "paperSrc") {
                     page.extraPreCols = page.extraPreCols + DocxReader.RawXml(n);
                 } else if (l2 == "formProt" || l2 == "noEndnote") {
                     page.extraPreTitlePg = page.extraPreTitlePg + DocxReader.RawXml(n);
